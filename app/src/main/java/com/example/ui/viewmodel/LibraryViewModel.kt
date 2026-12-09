@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -36,6 +38,9 @@ class LibraryViewModel(
     val events: SharedFlow<String> = _events.asSharedFlow()
 
     private val selectedPlaylistId = MutableStateFlow<String?>(null)
+
+    private val _playlistThumbnails = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val playlistThumbnails: StateFlow<Map<String, List<String>>> = _playlistThumbnails.asStateFlow()
 
     val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile(currentUserId)
         .catch { error ->
@@ -53,7 +58,20 @@ class LibraryViewModel(
         )
 
     val playlistsState: StateFlow<UiState<List<Playlist>>> = repository.observePlaylists(currentUserId)
-        .map<List<Playlist>, UiState<List<Playlist>>> { UiState.Success(it) }
+        .map<List<Playlist>, UiState<List<Playlist>>> { list ->
+            list.forEach { pl ->
+                val stored = pl.coverThumbnails
+                if (!stored.isNullOrEmpty()) {
+                    _playlistThumbnails.update { it + (pl.id to stored) }
+                } else if (!_playlistThumbnails.value.containsKey(pl.id)) {
+                    viewModelScope.launch {
+                        val fetched = repository.fetchPlaylistPreviewThumbnails(currentUserId, pl.id)
+                        _playlistThumbnails.update { it + (pl.id to fetched) }
+                    }
+                }
+            }
+            UiState.Success(list)
+        }
         .catch { error ->
             val firestoreError = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
@@ -61,7 +79,7 @@ class LibraryViewModel(
             if (firestoreError == null && error is CancellationException) throw error
             val rootError = firestoreError ?: error
             Log.w(TAG, "Error observing playlists", rootError)
-            emit(UiState.Error(rootError.message ?: "Failed to load synced playlists"))
+            emit(UiState.Error(rootError.message ?: "Failed to load playlists"))
         }
         .stateIn(
             scope = viewModelScope,
@@ -75,7 +93,11 @@ class LibraryViewModel(
                 flowOf(UiState.Success(emptyList()))
             } else {
                 repository.observeTracks(currentUserId, playlistId)
-                    .map<List<Track>, UiState<List<Track>>> { UiState.Success(it) }
+                    .map<List<Track>, UiState<List<Track>>> { tracks ->
+                        val thumbs = tracks.mapNotNull { it.resolvedThumbnailUrl() }.take(4)
+                        _playlistThumbnails.update { it + (playlistId to thumbs) }
+                        UiState.Success(tracks)
+                    }
                     .catch { error ->
                         val firestoreError = generateSequence(error) { it.cause }
                             .filterIsInstance<FirebaseFirestoreException>()
@@ -83,7 +105,7 @@ class LibraryViewModel(
                         if (firestoreError == null && error is CancellationException) throw error
                         val rootError = firestoreError ?: error
                         Log.w(TAG, "Error observing tracks", rootError)
-                        emit(UiState.Error(rootError.message ?: "Failed to load playlist tracks"))
+                        emit(UiState.Error(rootError.message ?: "Failed to load tracks"))
                     }
             }
         }
@@ -111,7 +133,7 @@ class LibraryViewModel(
         viewModelScope.launch {
             repository.createPlaylist(currentUserId, name, description)
                 .onSuccess { id ->
-                    _events.tryEmit("Playlist created & synced")
+                    _events.tryEmit("Playlist created")
                     onCreated(id)
                 }
                 .onFailure { err ->
@@ -139,6 +161,19 @@ class LibraryViewModel(
         }
     }
 
+    fun toggleFavorite(track: Track, onUpdated: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            repository.toggleTrackFavorite(currentUserId, track)
+                .onSuccess { isFav ->
+                    _events.tryEmit(if (isFav) "Added to Favorites" else "Removed from Favorites")
+                    onUpdated(isFav)
+                }
+                .onFailure { err ->
+                    _events.tryEmit(err.message ?: "Could not update favorite")
+                }
+        }
+    }
+
     fun addTrack(
         playlistId: String,
         title: String,
@@ -157,7 +192,7 @@ class LibraryViewModel(
                 audioUrl = audioUrl,
                 orderIndex = nextOrderIndex
             )
-                .onSuccess { _events.tryEmit("Track added & synced") }
+                .onSuccess { _events.tryEmit("Track added") }
                 .onFailure { err -> _events.tryEmit(err.message ?: "Could not add track") }
         }
     }
@@ -165,8 +200,8 @@ class LibraryViewModel(
     fun updateTrackAudioUrl(playlistId: String, trackId: String, audioUrl: String?) {
         viewModelScope.launch {
             repository.updateTrackAudioUrl(currentUserId, playlistId, trackId, audioUrl)
-                .onSuccess { _events.tryEmit("MP3 stream URL updated") }
-                .onFailure { err -> _events.tryEmit(err.message ?: "Could not update MP3 URL") }
+                .onSuccess { _events.tryEmit("Audio URL updated") }
+                .onFailure { err -> _events.tryEmit(err.message ?: "Could not update audio URL") }
         }
     }
 
@@ -181,8 +216,8 @@ class LibraryViewModel(
     fun updateAudioBackendUrl(backendUrl: String) {
         viewModelScope.launch {
             repository.updateAudioBackendUrl(currentUserId, backendUrl)
-                .onSuccess { _events.tryEmit("Web MP3 backend endpoint saved") }
-                .onFailure { err -> _events.tryEmit(err.message ?: "Could not save backend endpoint") }
+                .onSuccess { _events.tryEmit("Settings saved") }
+                .onFailure { err -> _events.tryEmit(err.message ?: "Could not save settings") }
         }
     }
 

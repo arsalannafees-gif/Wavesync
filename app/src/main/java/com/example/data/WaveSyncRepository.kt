@@ -34,6 +34,10 @@ class WaveSyncRepository(
         )
     )
 
+    companion object {
+        const val FAVORITES_PLAYLIST_ID = "favorites_playlist"
+    }
+
     private fun requireUserId(): String {
         return auth.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
@@ -134,7 +138,10 @@ class WaveSyncRepository(
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(Playlist::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        .sortedByDescending { it.updatedAt ?: it.createdAt ?: Timestamp(0, 0) }
+                        .sortedWith(
+                            compareByDescending<Playlist> { it.isFavorites == true || it.id == FAVORITES_PLAYLIST_ID }
+                                .thenByDescending { it.updatedAt ?: it.createdAt ?: Timestamp(0, 0) }
+                        )
                 }
                 .catch { error ->
                     val firestoreError = generateSequence(error) { it.cause }
@@ -181,6 +188,46 @@ class WaveSyncRepository(
         )
     }
 
+    suspend fun fetchPlaylistPreviewThumbnails(userId: String, playlistId: String): List<String> {
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val snap = db.collection("users").document(uid)
+                .collection("playlists").document(playlistId)
+                .collection("tracks")
+                .limit(4)
+                .get()
+                .await()
+            snap.toObjects(Track::class.java)
+                .mapNotNull { it.resolvedThumbnailUrl() }
+                .take(4)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun syncPlaylistMetadataFromTracks(uid: String, playlistId: String) {
+        try {
+            val playlistRef = db.collection("users").document(uid)
+                .collection("playlists").document(playlistId)
+            val tracksSnap = playlistRef.collection("tracks").get().await()
+            val tracks = tracksSnap.toObjects(Track::class.java)
+                .sortedWith(
+                    compareBy<Track> { it.orderIndex ?: Long.MAX_VALUE }
+                        .thenBy { it.createdAt ?: Timestamp(0, 0) }
+                )
+            val thumbs = tracks.mapNotNull { it.resolvedThumbnailUrl() }.take(4)
+            playlistRef.update(
+                mapOf(
+                    "trackCount" to tracks.size.toLong(),
+                    "coverThumbnails" to thumbs,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun createPlaylist(
         userId: String,
         name: String,
@@ -202,6 +249,7 @@ class WaveSyncRepository(
                 "name" to cleanName,
                 "description" to cleanDesc,
                 "trackCount" to 0L,
+                "coverThumbnails" to emptyList<String>(),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
@@ -273,6 +321,80 @@ class WaveSyncRepository(
         }
     }
 
+    suspend fun toggleTrackFavorite(userId: String, track: Track): Result<Boolean> {
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+            val nextFav = !(track.isFavorite == true)
+
+            if (track.playlistId.isNotBlank() && track.id.isNotBlank()) {
+                val trackRef = db.collection("users").document(uid)
+                    .collection("playlists").document(track.playlistId)
+                    .collection("tracks").document(track.id)
+                runCatching {
+                    trackRef.update(
+                        mapOf(
+                            "isFavorite" to nextFav,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
+            }
+
+            val favPlaylistRef = db.collection("users").document(uid)
+                .collection("playlists").document(FAVORITES_PLAYLIST_ID)
+            val favPlaylistSnap = favPlaylistRef.get().await()
+            if (!favPlaylistSnap.exists() && nextFav) {
+                favPlaylistRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "name" to "Favorites",
+                        "description" to "Liked tracks",
+                        "trackCount" to 0L,
+                        "coverThumbnails" to emptyList<String>(),
+                        "isFavorites" to true,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+
+            val videoKey = track.resolvedVideoId() ?: track.id.ifBlank { track.title.hashCode().toString() }
+            val favTrackId = "fav_${videoKey.replace(Regex("[^a-zA-Z0-9_-]"), "_")}".take(120)
+            val favTrackRef = favPlaylistRef.collection("tracks").document(favTrackId)
+
+            if (nextFav) {
+                val payload = mapOf(
+                    "userId" to uid,
+                    "playlistId" to FAVORITES_PLAYLIST_ID,
+                    "title" to track.title.take(160),
+                    "artist" to track.artist?.take(120),
+                    "youtubeUrl" to track.youtubeUrl.take(500),
+                    "youtubeVideoId" to track.resolvedVideoId(),
+                    "audioUrl" to track.audioUrl?.take(1000),
+                    "thumbnailUrl" to track.resolvedThumbnailUrl()?.take(500),
+                    "durationSec" to track.durationSec,
+                    "orderIndex" to 0L,
+                    "status" to (track.status ?: "youtube_only"),
+                    "isFavorite" to true,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ).filterValues { it != null }
+                favTrackRef.set(payload).await()
+                syncPlaylistMetadataFromTracks(uid, FAVORITES_PLAYLIST_ID)
+            } else if (favPlaylistSnap.exists()) {
+                runCatching { favTrackRef.delete().await() }
+                syncPlaylistMetadataFromTracks(uid, FAVORITES_PLAYLIST_ID)
+            }
+
+            Result.success(nextFav)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun addTrack(
         userId: String,
         playlistId: String,
@@ -299,7 +421,7 @@ class WaveSyncRepository(
                 "Enter a valid http/https YouTube link."
             }
             require(cleanAudioUrl == null || (cleanAudioUrl.length <= 1000 && YouTubeUrlParser.isValidYouTubeOrAudioUrl(cleanAudioUrl))) {
-                "MP3 stream URL must be a valid http/https URL."
+                "Audio stream URL must be a valid http/https URL."
             }
 
             val videoId = YouTubeUrlParser.extractVideoId(cleanYoutubeUrl)
@@ -322,17 +444,13 @@ class WaveSyncRepository(
                 "thumbnailUrl" to thumbnailUrl,
                 "orderIndex" to orderIndex.coerceIn(0L, 100000L),
                 "status" to status,
+                "isFavorite" to false,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
 
             trackRef.set(payload).await()
-            playlistRef.update(
-                mapOf(
-                    "trackCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            syncPlaylistMetadataFromTracks(uid, playlistId)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -355,7 +473,7 @@ class WaveSyncRepository(
             require(playlistId.isNotBlank() && trackId.isNotBlank()) { "IDs must not be blank" }
             val cleanAudioUrl = audioUrl?.trim()?.takeIf { it.isNotEmpty() }
             require(cleanAudioUrl == null || (cleanAudioUrl.length <= 1000 && YouTubeUrlParser.isValidYouTubeOrAudioUrl(cleanAudioUrl))) {
-                "MP3 stream URL must be a valid http/https URL."
+                "Audio stream URL must be a valid http/https URL."
             }
 
             db.collection("users").document(uid)
@@ -389,11 +507,7 @@ class WaveSyncRepository(
                 .collection("playlists").document(playlistId)
             val trackRef = playlistRef.collection("tracks").document(trackId)
             trackRef.delete().await()
-            playlistRef.update(
-                mapOf(
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+            syncPlaylistMetadataFromTracks(uid, playlistId)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

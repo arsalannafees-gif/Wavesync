@@ -1,8 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,16 +22,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,9 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +70,7 @@ import com.example.data.model.Playlist
 import com.example.data.model.Track
 import com.example.data.model.UiState
 import com.example.data.model.YouTubeUrlParser
+import com.example.ui.components.PlaylistThumbnailGrid
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,18 +79,16 @@ fun PlaylistDetailScreen(
     tracksState: UiState<List<Track>>,
     currentPlayingTrackId: String?,
     isPlaying: Boolean,
-    audioBackendTemplate: String?,
     bottomPaddingForMiniPlayer: Boolean,
     onBack: () -> Unit,
     onPlayTrack: (tracks: List<Track>, index: Int) -> Unit,
     onShufflePlay: (tracks: List<Track>) -> Unit,
+    onToggleFavorite: (Track) -> Unit,
     onAddTrack: (title: String, artist: String?, youtubeUrl: String, audioUrl: String?, nextOrder: Long) -> Unit,
-    onUpdateTrackAudioUrl: (trackId: String, audioUrl: String?) -> Unit,
     onDeleteTrack: (trackId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showAddTrackDialog by remember { mutableStateOf(false) }
-    var editingAudioUrlTrack by remember { mutableStateOf<Track?>(null) }
     val tracksList = (tracksState as? UiState.Success)?.data ?: emptyList()
 
     Scaffold(
@@ -186,6 +179,8 @@ fun PlaylistDetailScreen(
 
                 is UiState.Success -> {
                     val tracks = tracksState.data
+                    val previewThumbs = tracks.mapNotNull { it.resolvedThumbnailUrl() }.take(4)
+
                     LazyColumn(
                         modifier = Modifier
                             .widthIn(max = 640.dp)
@@ -201,8 +196,8 @@ fun PlaylistDetailScreen(
                         item {
                             PlaylistHeroHeader(
                                 playlist = playlist,
+                                previewThumbnails = previewThumbs,
                                 trackCount = tracks.size,
-                                mp3Count = tracks.count { it.resolvedAudioUrl(audioBackendTemplate) != null },
                                 onPlayAll = { if (tracks.isNotEmpty()) onPlayTrack(tracks, 0) },
                                 onShuffle = { if (tracks.isNotEmpty()) onShufflePlay(tracks) }
                             )
@@ -218,9 +213,8 @@ fun PlaylistDetailScreen(
                                     track = track,
                                     isCurrent = track.id == currentPlayingTrackId,
                                     isPlaying = isPlaying && track.id == currentPlayingTrackId,
-                                    audioBackendTemplate = audioBackendTemplate,
                                     onPlay = { onPlayTrack(tracks, index) },
-                                    onEditAudioUrl = { editingAudioUrlTrack = track },
+                                    onToggleFavorite = { onToggleFavorite(track) },
                                     onDelete = { onDeleteTrack(track.id) }
                                 )
                             }
@@ -234,21 +228,10 @@ fun PlaylistDetailScreen(
     if (showAddTrackDialog) {
         AddTrackDialog(
             onDismiss = { showAddTrackDialog = false },
-            onConfirm = { title, artist, ytUrl, audioUrl ->
+            onConfirm = { title, artist, ytUrl ->
                 val nextOrder = (tracksList.maxOfOrNull { it.orderIndex ?: 0L } ?: -1L) + 1L
-                onAddTrack(title, artist, ytUrl, audioUrl, nextOrder)
+                onAddTrack(title, artist, ytUrl, null, nextOrder)
                 showAddTrackDialog = false
-            }
-        )
-    }
-
-    editingAudioUrlTrack?.let { target ->
-        EditMp3UrlDialog(
-            track = target,
-            onDismiss = { editingAudioUrlTrack = null },
-            onSave = { newUrl ->
-                onUpdateTrackAudioUrl(target.id, newUrl)
-                editingAudioUrlTrack = null
             }
         )
     }
@@ -257,8 +240,8 @@ fun PlaylistDetailScreen(
 @Composable
 private fun PlaylistHeroHeader(
     playlist: Playlist?,
+    previewThumbnails: List<String>,
     trackCount: Int,
-    mp3Count: Int,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit
 ) {
@@ -269,34 +252,19 @@ private fun PlaylistHeroHeader(
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                 shape = RoundedCornerShape(22.dp)
             )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    if (!playlist?.coverUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = playlist?.coverUrl,
-                            contentDescription = playlist?.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_playlist_default),
-                            contentDescription = playlist?.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                }
+                PlaylistThumbnailGrid(
+                    thumbnails = previewThumbnails,
+                    totalTrackCount = trackCount,
+                    contentDescription = playlist?.name,
+                    size = 84.dp,
+                    cornerRadius = 16.dp
+                )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -314,10 +282,10 @@ private fun PlaylistHeroHeader(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = stringResource(R.string.playlist_stats_summary, trackCount, mp3Count),
-                        style = MaterialTheme.typography.labelSmall,
+                        text = if (trackCount == 1) "1 song" else "$trackCount songs",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -369,15 +337,13 @@ private fun TrackRowCard(
     track: Track,
     isCurrent: Boolean,
     isPlaying: Boolean,
-    audioBackendTemplate: String?,
     onPlay: () -> Unit,
-    onEditAudioUrl: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
-    val hasMp3 = track.resolvedAudioUrl(audioBackendTemplate) != null
     val thumbUrl = track.resolvedThumbnailUrl()
+    val isFav = track.isFavorite == true
 
     Surface(
         color = if (isCurrent) {
@@ -394,7 +360,7 @@ private fun TrackRowCard(
                 color = if (isCurrent) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                 } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
                 },
                 shape = RoundedCornerShape(16.dp)
             )
@@ -409,7 +375,7 @@ private fun TrackRowCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(54.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
@@ -454,43 +420,27 @@ private fun TrackRowCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = track.artist?.takeIf { it.isNotBlank() }
-                        ?: track.resolvedVideoId()?.let { "YT: $it" }
-                        ?: track.youtubeUrl,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(5.dp))
-                Surface(
-                    color = if (hasMp3) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    },
-                    shape = RoundedCornerShape(999.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (hasMp3) Icons.Rounded.MusicNote else Icons.Rounded.SmartDisplay,
-                            contentDescription = null,
-                            tint = if (hasMp3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (hasMp3) stringResource(R.string.badge_mp3_ready) else stringResource(R.string.badge_youtube_embed),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasMp3) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
+                if (!track.artist.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
+
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Icon(
+                    imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = if (isFav) "Remove from favorites" else "Add to favorites",
+                    tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Box {
@@ -509,20 +459,16 @@ private fun TrackRowCard(
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_set_mp3_url)) },
-                        leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                        text = { Text(if (isFav) "Remove Favorite" else "Add Favorite") },
+                        leadingIcon = {
+                            Icon(
+                                if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = null
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
-                            onEditAudioUrl()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_open_youtube)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(track.youtubeUrl))
-                            context.startActivity(intent)
+                            onToggleFavorite()
                         }
                     )
                     DropdownMenuItem(
@@ -554,7 +500,7 @@ private fun EmptyTracksCard(onAddTrack: () -> Unit) {
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                 shape = RoundedCornerShape(20.dp)
             )
     ) {
@@ -578,13 +524,13 @@ private fun EmptyTracksCard(onAddTrack: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(R.string.empty_tracks_title),
+                text = "No songs in this playlist",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.empty_tracks_body),
+                text = "Add a song link to start listening.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -593,7 +539,7 @@ private fun EmptyTracksCard(onAddTrack: () -> Unit) {
                 onClick = onAddTrack,
                 modifier = Modifier.testTag("empty_add_track_button")
             ) {
-                Text(stringResource(R.string.action_add_youtube_link))
+                Text("Add Song")
             }
         }
     }
@@ -602,35 +548,25 @@ private fun EmptyTracksCard(onAddTrack: () -> Unit) {
 @Composable
 private fun AddTrackDialog(
     onDismiss: () -> Unit,
-    onConfirm: (title: String, artist: String?, youtubeUrl: String, audioUrl: String?) -> Unit
+    onConfirm: (title: String, artist: String?, youtubeUrl: String) -> Unit
 ) {
-    var youtubeUrl by remember { mutableStateOf("") }
+    var mediaUrl by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var artist by remember { mutableStateOf("") }
-    var audioUrl by remember { mutableStateOf("") }
 
-    val isUrlValid = YouTubeUrlParser.isValidYouTubeOrAudioUrl(youtubeUrl)
-    val extractedId = remember(youtubeUrl) { YouTubeUrlParser.extractVideoId(youtubeUrl) }
+    val isUrlValid = YouTubeUrlParser.isValidYouTubeOrAudioUrl(mediaUrl)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_add_track_title)) },
+        title = { Text("Add Song") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = youtubeUrl,
-                    onValueChange = { if (it.length <= 500) youtubeUrl = it },
-                    label = { Text(stringResource(R.string.label_youtube_url)) },
-                    placeholder = { Text("https://www.youtube.com/watch?v=...") },
+                    value = mediaUrl,
+                    onValueChange = { if (it.length <= 500) mediaUrl = it },
+                    label = { Text("Song Link") },
+                    placeholder = { Text("https://...") },
                     singleLine = true,
-                    supportingText = {
-                        if (extractedId != null) {
-                            Text(
-                                text = "Detected Video ID: $extractedId",
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("track_youtube_url_input")
@@ -651,71 +587,15 @@ private fun AddTrackDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = audioUrl,
-                    onValueChange = { if (it.length <= 1000) audioUrl = it },
-                    label = { Text(stringResource(R.string.label_mp3_url_optional)) },
-                    placeholder = { Text("https://.../song.mp3") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("track_audio_url_input")
-                )
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(title, artist, youtubeUrl, audioUrl) },
+                onClick = { onConfirm(title, artist, mediaUrl) },
                 enabled = title.trim().isNotEmpty() && isUrlValid,
                 modifier = Modifier.testTag("confirm_add_track_button")
             ) {
                 Text(stringResource(R.string.action_add))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        }
-    )
-}
-
-@Composable
-private fun EditMp3UrlDialog(
-    track: Track,
-    onDismiss: () -> Unit,
-    onSave: (audioUrl: String?) -> Unit
-) {
-    var audioUrl by remember { mutableStateOf(track.audioUrl ?: "") }
-    val trimmed = audioUrl.trim()
-    val valid = trimmed.isEmpty() || YouTubeUrlParser.isValidYouTubeOrAudioUrl(trimmed)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.action_set_mp3_url)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                OutlinedTextField(
-                    value = audioUrl,
-                    onValueChange = { if (it.length <= 1000) audioUrl = it },
-                    label = { Text(stringResource(R.string.label_mp3_url_optional)) },
-                    placeholder = { Text("https://.../track.mp3") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(trimmed.ifEmpty { null }) },
-                enabled = valid
-            ) {
-                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {

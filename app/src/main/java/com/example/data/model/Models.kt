@@ -44,7 +44,9 @@ data class Playlist(
     val name: String = "",
     val description: String? = null,
     val coverUrl: String? = null,
+    val coverThumbnails: List<String>? = null,
     val trackCount: Long? = null,
+    val isFavorites: Boolean? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -64,6 +66,7 @@ data class Track(
     val durationSec: Long? = null,
     val orderIndex: Long? = null,
     val status: String? = null,
+    val isFavorite: Boolean? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {

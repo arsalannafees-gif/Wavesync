@@ -2,7 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global safety net: deny all reads and writes unless explicitly matched below.
     match /{document=**} {
       allow read, write: if false;
     }
@@ -47,7 +46,9 @@ service cloud.firestore {
              data.name.size() <= 80 &&
              (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 300)) &&
              (!('coverUrl' in data) || data.coverUrl == null || (data.coverUrl is string && data.coverUrl.size() <= 500)) &&
+             (!('coverThumbnails' in data) || data.coverThumbnails == null || (data.coverThumbnails is list && data.coverThumbnails.size() <= 4)) &&
              (!('trackCount' in data) || data.trackCount == null || (data.trackCount is int && data.trackCount >= 0 && data.trackCount <= 10000)) &&
+             (!('isFavorites' in data) || data.isFavorites == null || data.isFavorites is bool) &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
@@ -72,6 +73,7 @@ service cloud.firestore {
              (!('durationSec' in data) || data.durationSec == null || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400)) &&
              (!('orderIndex' in data) || data.orderIndex == null || (data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 100000)) &&
              (!('status' in data) || data.status == null || (data.status is string && data.status in ['ready', 'processing', 'youtube_only'])) &&
+             (!('isFavorite' in data) || data.isFavorite == null || data.isFavorite is bool) &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
@@ -105,7 +107,7 @@ service cloud.firestore {
                          isValidId(userId) &&
                          isValidId(playlistId) &&
                          incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'name', 'description', 'coverUrl', 'trackCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'coverUrl', 'coverThumbnails', 'trackCount', 'isFavorites', 'createdAt', 'updatedAt']) &&
                          isValidPlaylist(incoming(), userId);
 
         allow update: if isOwner(userId) &&
@@ -114,7 +116,7 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          isValidPlaylist(incoming(), userId) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverUrl', 'trackCount', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverUrl', 'coverThumbnails', 'trackCount', 'isFavorites', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(playlistId);
 
@@ -131,7 +133,7 @@ service cloud.firestore {
                              'userId', 'playlistId', 'title', 'artist',
                              'youtubeUrl', 'youtubeVideoId', 'audioUrl',
                              'thumbnailUrl', 'durationSec', 'orderIndex', 'status',
-                             'createdAt', 'updatedAt'
+                             'isFavorite', 'createdAt', 'updatedAt'
                            ]) &&
                            isValidTrack(incoming(), userId, playlistId) &&
                            exists(/databases/$(database)/documents/users/$(userId)/playlists/$(playlistId));
@@ -147,7 +149,7 @@ service cloud.firestore {
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'title', 'artist', 'youtubeUrl', 'youtubeVideoId',
                              'audioUrl', 'thumbnailUrl', 'durationSec', 'orderIndex',
-                             'status', 'updatedAt'
+                             'status', 'isFavorite', 'updatedAt'
                            ]);
 
           allow delete: if isOwner(userId) && isValidId(userId) && isValidId(playlistId) && isValidId(trackId);

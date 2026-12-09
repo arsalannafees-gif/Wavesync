@@ -188,6 +188,60 @@ class PlayerController(context: Context) {
         playIndex(safeIndex)
     }
 
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val currentState = _state.value
+        val list = currentState.queue.toMutableList()
+        if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) return
+
+        val moved = list.removeAt(fromIndex)
+        list.add(toIndex, moved)
+
+        val currentIdx = currentState.currentIndex
+        val updatedCurrentIdx = when {
+            currentIdx == fromIndex -> toIndex
+            fromIndex < currentIdx && toIndex >= currentIdx -> currentIdx - 1
+            fromIndex > currentIdx && toIndex <= currentIdx -> currentIdx + 1
+            else -> currentIdx
+        }
+
+        _state.update {
+            it.copy(
+                queue = list,
+                currentIndex = updatedCurrentIdx
+            )
+        }
+    }
+
+    fun removeFromQueue(index: Int) {
+        val currentState = _state.value
+        val list = currentState.queue.toMutableList()
+        if (index !in list.indices) return
+        if (list.size == 1) {
+            stopAndClear()
+            return
+        }
+        list.removeAt(index)
+        val currentIdx = currentState.currentIndex
+        if (index == currentIdx) {
+            val nextIdx = index.coerceIn(0, list.lastIndex)
+            _state.update { it.copy(queue = list, currentIndex = nextIdx) }
+            playIndex(nextIdx)
+        } else {
+            val updatedIdx = if (index < currentIdx) currentIdx - 1 else currentIdx
+            _state.update { it.copy(queue = list, currentIndex = updatedIdx) }
+        }
+    }
+
+    fun updateTrackFavoriteInQueue(trackId: String, isFavorite: Boolean) {
+        _state.update { current ->
+            current.copy(
+                queue = current.queue.map { track ->
+                    if (track.id == trackId) track.copy(isFavorite = isFavorite) else track
+                }
+            )
+        }
+    }
+
     fun playIndex(index: Int) {
         val currentQueue = _state.value.queue
         if (index !in currentQueue.indices) return
@@ -247,7 +301,7 @@ class PlayerController(context: Context) {
                     engineMode = PlaybackEngineMode.IDLE,
                     isBuffering = false,
                     isPlaying = false,
-                    playbackError = "Track does not have a valid YouTube link or audio URL."
+                    playbackError = "Track does not have a valid link."
                 )
             }
         }
@@ -401,7 +455,7 @@ class PlayerController(context: Context) {
             it.copy(
                 isBuffering = false,
                 isPlaying = false,
-                playbackError = "YouTube player error ($errorCode). This video may restrict embedded playback."
+                playbackError = "Playback unavailable ($errorCode). Skipping may resolve."
             )
         }
     }
