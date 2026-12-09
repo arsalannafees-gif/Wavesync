@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.annotation.SuppressLint
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -74,7 +75,12 @@ fun YouTubeEmbedPlayer(
     DisposableEffect(Unit) {
         onDispose {
             webViewRef?.apply {
+                stopLoading()
+                removeJavascriptInterface("WaveSyncBridge")
                 loadUrl("about:blank")
+                clearHistory()
+                removeAllViews()
+                (parent as? ViewGroup)?.removeView(this)
                 destroy()
             }
             webViewRef = null
@@ -96,6 +102,7 @@ fun YouTubeEmbedPlayer(
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    settings.cacheMode = WebSettings.LOAD_NO_CACHE
                     webChromeClient = WebChromeClient()
                     webViewClient = WebViewClient()
 
@@ -127,7 +134,6 @@ fun YouTubeEmbedPlayer(
                     )
 
                     val html = buildYouTubeIframeHtml(videoId, packageReferrer)
-                    // Base URL uses package identity so WebView sends a valid HTTP Referer header
                     loadDataWithBaseURL(packageReferrer, html, "text/html", "UTF-8", null)
                     webViewRef = this
                 }
@@ -155,6 +161,7 @@ private fun buildYouTubeIframeHtml(initialVideoId: String, originUrl: String): S
             var player;
             var currentVid = '$safeId';
             var desiredPlaying = true;
+            var progressTimer = null;
             function onYouTubeIframeAPIReady() {
               player = new YT.Player('player', {
                 height: '220',
@@ -187,7 +194,8 @@ private fun buildYouTubeIframeHtml(initialVideoId: String, originUrl: String): S
                   }
                 }
               });
-              setInterval(function() {
+              if (progressTimer) clearInterval(progressTimer);
+              progressTimer = setInterval(function() {
                 if (player && player.getCurrentTime && player.getDuration && player.getPlayerState) {
                   var pos = player.getCurrentTime() || 0;
                   var dur = player.getDuration() || 0;
@@ -196,7 +204,7 @@ private fun buildYouTubeIframeHtml(initialVideoId: String, originUrl: String): S
                     WaveSyncBridge.onProgress(pos, dur, st);
                   }
                 }
-              }, 500);
+              }, 750);
             }
             function loadVideoByIdSafe(vid) {
               desiredPlaying = true;

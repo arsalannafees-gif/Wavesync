@@ -121,7 +121,9 @@ class PlayerController(context: Context) {
 
     private fun startBackgroundKeepAliveService() {
         try {
-            val intent = Intent(appContext, PlaybackService::class.java)
+            val intent = Intent(appContext, PlaybackService::class.java).apply {
+                action = PlaybackService.ACTION_START_KEEP_ALIVE
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 appContext.startForegroundService(intent)
             } else {
@@ -129,6 +131,17 @@ class PlayerController(context: Context) {
             }
         } catch (e: Exception) {
             Log.w("PlayerController", "Could not start foreground keep-alive service: ${e.message}")
+        }
+    }
+
+    private fun stopBackgroundKeepAliveService() {
+        try {
+            val intent = Intent(appContext, PlaybackService::class.java).apply {
+                action = PlaybackService.ACTION_STOP_KEEP_ALIVE
+            }
+            appContext.startService(intent)
+        } catch (e: Exception) {
+            Log.w("PlayerController", "Could not stop foreground keep-alive service: ${e.message}")
         }
     }
 
@@ -195,9 +208,9 @@ class PlayerController(context: Context) {
         }
 
         if (resolvedAudio != null) {
+            stopBackgroundKeepAliveService()
             launchExoPlayerWithUrl(track, resolvedAudio, videoId)
         } else if (videoId != null) {
-            // Show buffering immediately while resolving direct audio stream for lock-screen/background ExoPlayer
             _state.update {
                 it.copy(
                     engineMode = PlaybackEngineMode.MP3_EXOPLAYER,
@@ -210,9 +223,9 @@ class PlayerController(context: Context) {
             resolveJob = scope.launch {
                 val extractedStreamUrl = YouTubeAudioResolver.resolveAudioStreamUrl(videoId)
                 if (extractedStreamUrl != null) {
+                    stopBackgroundKeepAliveService()
                     launchExoPlayerWithUrl(track, extractedStreamUrl, videoId)
                 } else {
-                    // Fallback to Referer-compliant WebView embed if stream resolver is unreachable
                     mediaController?.pause()
                     mediaController?.clearMediaItems()
                     startBackgroundKeepAliveService()
@@ -287,6 +300,8 @@ class PlayerController(context: Context) {
                 if (nextPlaying) {
                     startBackgroundKeepAliveService()
                     lastUserPlayRequestMs = System.currentTimeMillis()
+                } else {
+                    stopBackgroundKeepAliveService()
                 }
                 _state.update {
                     it.copy(
@@ -381,6 +396,7 @@ class PlayerController(context: Context) {
     }
 
     fun onYouTubeError(errorCode: Int) {
+        stopBackgroundKeepAliveService()
         _state.update {
             it.copy(
                 isBuffering = false,
@@ -398,12 +414,14 @@ class PlayerController(context: Context) {
         } else if (s.currentIndex < s.queue.lastIndex || s.shuffleEnabled) {
             skipNext()
         } else {
+            stopBackgroundKeepAliveService()
             _state.update { it.copy(isPlaying = false) }
         }
     }
 
     fun stopAndClear() {
         resolveJob?.cancel()
+        stopBackgroundKeepAliveService()
         mediaController?.stop()
         mediaController?.clearMediaItems()
         _state.value = PlayerUiState()
@@ -429,6 +447,7 @@ class PlayerController(context: Context) {
     fun release() {
         resolveJob?.cancel()
         positionTickerJob?.cancel()
+        stopBackgroundKeepAliveService()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
