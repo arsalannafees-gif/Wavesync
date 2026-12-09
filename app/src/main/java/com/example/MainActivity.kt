@@ -50,7 +50,9 @@ import com.example.auth.signOut
 import com.example.data.WaveSyncRepository
 import com.example.data.model.Track
 import com.example.data.model.UiState
+import com.example.player.PlaybackEngineMode
 import com.example.player.PlayerController
+import com.example.ui.components.YouTubeEmbedPlayer
 import com.example.ui.screens.MiniPlayerBar
 import com.example.ui.screens.NowPlayingScreen
 import com.example.ui.screens.PlaylistDetailScreen
@@ -184,13 +186,6 @@ private fun WaveSyncAuthenticatedApp(
     val playQueue: (String, List<Track>, Int) -> Unit = { playlistTitle, tracks, index ->
         requestNotificationIfNeeded()
         playerController.playPlaylist(playlistTitle, tracks, index)
-        val chosen = tracks.getOrNull(index)
-        if (chosen?.resolvedAudioUrl(userProfile?.audioBackendUrl) == null &&
-            chosen?.resolvedVideoId() != null
-        ) {
-            // Auto-expand when playing a YouTube embed track so the player view is immediately active
-            isPlayerExpanded = true
-        }
     }
 
     Scaffold(
@@ -205,6 +200,21 @@ private fun WaveSyncAuthenticatedApp(
         }
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
+            // Persistent hidden audio-only YouTube engine (stays alive when player collapses or screen locks)
+            if (playerState.engineMode == PlaybackEngineMode.YOUTUBE_EMBED &&
+                !playerState.activeYouTubeVideoId.isNullOrBlank()
+            ) {
+                YouTubeEmbedPlayer(
+                    videoId = playerState.activeYouTubeVideoId!!,
+                    isPlaying = playerState.isPlaying,
+                    seekTriggerMs = playerState.seekTriggerMs,
+                    onProgressUpdate = { pos, dur, playing ->
+                        playerController.onYouTubeProgressUpdate(pos, dur, playing)
+                    },
+                    onEnded = { playerController.onTrackEnded() }
+                )
+            }
+
             NavHost(
                 navController = navController,
                 startDestination = PlaylistsRoute,
@@ -331,11 +341,7 @@ private fun WaveSyncAuthenticatedApp(
                     onSkipNext = { playerController.skipNext() },
                     onToggleShuffle = { playerController.toggleShuffle() },
                     onToggleRepeatOne = { playerController.toggleRepeatOne() },
-                    onSelectQueueIndex = { idx -> playerController.playIndex(idx) },
-                    onYouTubeProgress = { pos, dur, playing ->
-                        playerController.onYouTubeProgressUpdate(pos, dur, playing)
-                    },
-                    onYouTubeEnded = { playerController.onTrackEnded() }
+                    onSelectQueueIndex = { idx -> playerController.playIndex(idx) }
                 )
             }
         }

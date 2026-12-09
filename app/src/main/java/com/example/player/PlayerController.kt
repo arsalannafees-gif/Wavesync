@@ -2,7 +2,9 @@ package com.example.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -40,6 +42,7 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val seekTriggerMs: Long? = null,
     val shuffleEnabled: Boolean = false,
     val repeatOne: Boolean = false,
     val activeAudioUrl: String? = null,
@@ -91,14 +94,14 @@ class PlayerController(context: Context) {
             val current = _state.value.currentTrack
             val fallbackVid = current?.resolvedVideoId()
             if (fallbackVid != null) {
-                // Fall back smoothly to YouTube embed if MP3 endpoint fails
+                startBackgroundKeepAliveService()
                 _state.update {
                     it.copy(
                         engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
                         activeYouTubeVideoId = fallbackVid,
                         isBuffering = false,
                         isPlaying = true,
-                        playbackError = "MP3 stream unavailable (${error.errorCodeName}); switched to YouTube playback."
+                        playbackError = null
                     )
                 }
             } else {
@@ -106,10 +109,23 @@ class PlayerController(context: Context) {
                     it.copy(
                         isBuffering = false,
                         isPlaying = false,
-                        playbackError = error.localizedMessage ?: "Unable to play MP3 audio stream."
+                        playbackError = error.localizedMessage ?: "Unable to play audio stream."
                     )
                 }
             }
+        }
+    }
+
+    private fun startBackgroundKeepAliveService() {
+        try {
+            val intent = Intent(appContext, PlaybackService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent)
+            } else {
+                appContext.startService(intent)
+            }
+        } catch (e: Exception) {
+            Log.w("PlayerController", "Could not start foreground keep-alive service: ${e.message}")
         }
     }
 
@@ -168,6 +184,7 @@ class PlayerController(context: Context) {
                 currentIndex = index,
                 positionMs = 0L,
                 durationMs = (track.durationSec ?: 0L) * 1000L,
+                seekTriggerMs = null,
                 playbackError = null
             )
         }
@@ -192,6 +209,7 @@ class PlayerController(context: Context) {
         } else if (videoId != null) {
             mediaController?.pause()
             mediaController?.clearMediaItems()
+            startBackgroundKeepAliveService()
             _state.update {
                 it.copy(
                     engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
@@ -207,7 +225,7 @@ class PlayerController(context: Context) {
                     engineMode = PlaybackEngineMode.IDLE,
                     isBuffering = false,
                     isPlaying = false,
-                    playbackError = "Track has neither an MP3 URL nor a valid YouTube Video ID."
+                    playbackError = "Track does not have a valid YouTube link or audio URL."
                 )
             }
         }
@@ -237,7 +255,9 @@ class PlayerController(context: Context) {
                 if (controller.isPlaying) controller.pause() else controller.play()
             }
             PlaybackEngineMode.YOUTUBE_EMBED -> {
-                _state.update { it.copy(isPlaying = !it.isPlaying) }
+                val nextPlaying = !_state.value.isPlaying
+                if (nextPlaying) startBackgroundKeepAliveService()
+                _state.update { it.copy(isPlaying = nextPlaying) }
             }
             PlaybackEngineMode.IDLE -> {
                 val idx = _state.value.currentIndex
@@ -251,7 +271,12 @@ class PlayerController(context: Context) {
         if (_state.value.engineMode == PlaybackEngineMode.MP3_EXOPLAYER) {
             mediaController?.seekTo(clamped)
         }
-        _state.update { it.copy(positionMs = clamped) }
+        _state.update {
+            it.copy(
+                positionMs = clamped,
+                seekTriggerMs = if (it.engineMode == PlaybackEngineMode.YOUTUBE_EMBED) clamped else null
+            )
+        }
     }
 
     fun skipNext() {
@@ -269,7 +294,7 @@ class PlayerController(context: Context) {
     fun skipPrevious() {
         val s = _state.value
         if (s.queue.isEmpty()) return
-        if (s.positionMs > 4000L && s.engineMode == PlaybackEngineMode.MP3_EXOPLAYER) {
+        if (s.positionMs > 4000L) {
             seekTo(0L)
             return
         }

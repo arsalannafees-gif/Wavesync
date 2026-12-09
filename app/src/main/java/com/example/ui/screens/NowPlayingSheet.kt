@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -66,9 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.player.PlaybackEngineMode
 import com.example.player.PlayerUiState
-import com.example.ui.components.YouTubeEmbedPlayer
 import java.util.Locale
 
 @Composable
@@ -143,11 +140,10 @@ fun MiniPlayerBar(
                         overflow = TextOverflow.Ellipsis
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val isMp3 = playerState.engineMode == PlaybackEngineMode.MP3_EXOPLAYER
                         Text(
-                            text = if (isMp3) "MP3" else "YT Embed",
+                            text = "Audio",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isMp3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.primary
                         )
                         if (!track.artist.isNullOrBlank()) {
                             Text(
@@ -221,8 +217,6 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onToggleRepeatOne: () -> Unit,
     onSelectQueueIndex: (Int) -> Unit,
-    onYouTubeProgress: (posSec: Float, durSec: Float, playing: Boolean) -> Unit,
-    onYouTubeEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onCollapse)
@@ -230,7 +224,6 @@ fun NowPlayingScreen(
     val track = playerState.currentTrack
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPosition by remember { mutableFloatStateOf(0f) }
-    var ytSeekTriggerMs by remember { mutableStateOf<Long?>(null) }
 
     val durationMs = playerState.durationMs.coerceAtLeast(1L)
     val sliderFraction = if (isScrubbing) {
@@ -291,9 +284,8 @@ fun NowPlayingScreen(
                             )
                         }
 
-                        val isMp3 = playerState.engineMode == PlaybackEngineMode.MP3_EXOPLAYER
                         Surface(
-                            color = if (isMp3) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                            color = MaterialTheme.colorScheme.primaryContainer,
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Row(
@@ -301,76 +293,52 @@ fun NowPlayingScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = if (isMp3) Icons.Rounded.MusicNote else Icons.Rounded.SmartDisplay,
+                                    imageVector = Icons.Rounded.MusicNote,
                                     contentDescription = null,
-                                    tint = if (isMp3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (isMp3) "MP3" else "YT",
+                                    text = "AUDIO",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isMp3) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
                     }
                 }
 
+                // Always display clean album artwork (video preview hidden)
                 item {
-                    if (playerState.engineMode == PlaybackEngineMode.YOUTUBE_EMBED &&
-                        !playerState.activeYouTubeVideoId.isNullOrBlank()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(28.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(22.dp))
-                                .border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                    shape = RoundedCornerShape(22.dp)
-                                )
-                        ) {
-                            YouTubeEmbedPlayer(
-                                videoId = playerState.activeYouTubeVideoId,
-                                isPlaying = playerState.isPlaying,
-                                seekTriggerMs = ytSeekTriggerMs,
-                                onProgressUpdate = onYouTubeProgress,
-                                onEnded = onYouTubeEnded,
-                                modifier = Modifier.fillMaxSize()
+                        val thumb = track?.resolvedThumbnailUrl()
+                        if (thumb != null) {
+                            AsyncImage(
+                                model = thumb,
+                                contentDescription = track.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .border(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                                    shape = RoundedCornerShape(28.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val thumb = track?.resolvedThumbnailUrl()
-                            if (thumb != null) {
-                                AsyncImage(
-                                    model = thumb,
-                                    contentDescription = track.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_playlist_default),
-                                    contentDescription = track?.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_playlist_default),
+                                contentDescription = track?.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
                         }
                     }
                 }
@@ -387,11 +355,7 @@ fun NowPlayingScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = track?.artist?.takeIf { it.isNotBlank() }
-                                ?: if (playerState.engineMode == PlaybackEngineMode.MP3_EXOPLAYER) {
-                                    stringResource(R.string.playback_mode_mp3_desc)
-                                } else {
-                                    stringResource(R.string.playback_mode_yt_desc)
-                                },
+                                ?: "Background Audio Mode",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -427,9 +391,6 @@ fun NowPlayingScreen(
                                 val targetMs = (scrubPosition * durationMs).toLong()
                                 isScrubbing = false
                                 onSeekTo(targetMs)
-                                if (playerState.engineMode == PlaybackEngineMode.YOUTUBE_EMBED) {
-                                    ytSeekTriggerMs = targetMs
-                                }
                             },
                             colors = SliderDefaults.colors(
                                 thumbColor = MaterialTheme.colorScheme.primary,
