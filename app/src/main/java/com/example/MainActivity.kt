@@ -208,8 +208,8 @@ private fun WaveSyncAuthenticatedApp(
                     videoId = playerState.activeYouTubeVideoId!!,
                     isPlaying = playerState.isPlaying,
                     seekTriggerMs = playerState.seekTriggerMs,
-                    onProgressUpdate = { pos, dur, playing ->
-                        playerController.onYouTubeProgressUpdate(pos, dur, playing)
+                    onProgressUpdate = { pos, dur, stateCode ->
+                        playerController.onYouTubeProgressUpdate(pos, dur, stateCode)
                     },
                     onEnded = { playerController.onTrackEnded() }
                 )

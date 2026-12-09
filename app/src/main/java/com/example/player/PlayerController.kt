@@ -65,6 +65,7 @@ class PlayerController(context: Context) {
     private var positionTickerJob: Job? = null
     private var audioBackendTemplate: String? = null
     private var pendingTrackAfterConnect: Pair<Track, String>? = null
+    private var lastUserPlayRequestMs: Long = 0L
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -95,11 +96,12 @@ class PlayerController(context: Context) {
             val fallbackVid = current?.resolvedVideoId()
             if (fallbackVid != null) {
                 startBackgroundKeepAliveService()
+                lastUserPlayRequestMs = System.currentTimeMillis()
                 _state.update {
                     it.copy(
                         engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
                         activeYouTubeVideoId = fallbackVid,
-                        isBuffering = false,
+                        isBuffering = true,
                         isPlaying = true,
                         playbackError = null
                     )
@@ -210,12 +212,13 @@ class PlayerController(context: Context) {
             mediaController?.pause()
             mediaController?.clearMediaItems()
             startBackgroundKeepAliveService()
+            lastUserPlayRequestMs = System.currentTimeMillis()
             _state.update {
                 it.copy(
                     engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
                     activeAudioUrl = null,
                     activeYouTubeVideoId = videoId,
-                    isBuffering = false,
+                    isBuffering = true,
                     isPlaying = true
                 )
             }
@@ -256,8 +259,16 @@ class PlayerController(context: Context) {
             }
             PlaybackEngineMode.YOUTUBE_EMBED -> {
                 val nextPlaying = !_state.value.isPlaying
-                if (nextPlaying) startBackgroundKeepAliveService()
-                _state.update { it.copy(isPlaying = nextPlaying) }
+                if (nextPlaying) {
+                    startBackgroundKeepAliveService()
+                    lastUserPlayRequestMs = System.currentTimeMillis()
+                }
+                _state.update {
+                    it.copy(
+                        isPlaying = nextPlaying,
+                        isBuffering = if (nextPlaying) true else false
+                    )
+                }
             }
             PlaybackEngineMode.IDLE -> {
                 val idx = _state.value.currentIndex
@@ -310,14 +321,36 @@ class PlayerController(context: Context) {
         _state.update { it.copy(repeatOne = !it.repeatOne) }
     }
 
-    fun onYouTubeProgressUpdate(positionSec: Float, durationSec: Float, playing: Boolean) {
+    fun onYouTubeProgressUpdate(positionSec: Float, durationSec: Float, stateCode: Int) {
         if (_state.value.engineMode != PlaybackEngineMode.YOUTUBE_EMBED) return
-        _state.update {
-            it.copy(
-                positionMs = (positionSec * 1000f).toLong().coerceAtLeast(0L),
-                durationMs = (durationSec * 1000f).toLong().coerceAtLeast(0L),
-                isPlaying = playing
-            )
+        val posMs = (positionSec * 1000f).toLong().coerceAtLeast(0L)
+        val durMs = (durationSec * 1000f).toLong().coerceAtLeast(0L)
+        val withinGraceWindow = (System.currentTimeMillis() - lastUserPlayRequestMs) < 2500L
+
+        _state.update { current ->
+            when (stateCode) {
+                1 -> current.copy( // YT.PlayerState.PLAYING
+                    positionMs = posMs,
+                    durationMs = durMs,
+                    isPlaying = true,
+                    isBuffering = false
+                )
+                2 -> current.copy( // YT.PlayerState.PAUSED
+                    positionMs = posMs,
+                    durationMs = durMs,
+                    isPlaying = if (withinGraceWindow) current.isPlaying else false,
+                    isBuffering = false
+                )
+                3 -> current.copy( // YT.PlayerState.BUFFERING
+                    positionMs = posMs,
+                    durationMs = durMs,
+                    isBuffering = true
+                )
+                else -> current.copy( // -1 (UNSTARTED) or 5 (CUED): keep user's requested state
+                    positionMs = posMs,
+                    durationMs = durMs
+                )
+            }
         }
     }
 

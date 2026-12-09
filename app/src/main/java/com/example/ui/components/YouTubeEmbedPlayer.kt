@@ -18,12 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 private class BackgroundAudioWebView(context: android.content.Context) : WebView(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
-        // Keep WebView active in GONE/INVISIBLE states so audio continues when locked or backgrounded
         if (visibility != View.GONE) {
             super.onWindowVisibilityChanged(View.VISIBLE)
         }
@@ -36,7 +36,7 @@ fun YouTubeEmbedPlayer(
     videoId: String,
     isPlaying: Boolean,
     seekTriggerMs: Long?,
-    onProgressUpdate: (positionSec: Float, durationSec: Float, playing: Boolean) -> Unit,
+    onProgressUpdate: (positionSec: Float, durationSec: Float, stateCode: Int) -> Unit,
     onEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -79,10 +79,15 @@ fun YouTubeEmbedPlayer(
         }
     }
 
-    // Hidden 1dp container so WebView audio engine remains initialized without showing video preview
-    Box(modifier = modifier.size(1.dp)) {
+    // YouTube IFrame API requires >= 200x200px viewport and non-zero opacity to allow playback.
+    // alpha(0.01f) makes it visually invisible while satisfying YouTube's player checks.
+    Box(
+        modifier = modifier
+            .size(220.dp)
+            .alpha(0.01f)
+    ) {
         AndroidView(
-            modifier = Modifier.size(1.dp),
+            modifier = Modifier.size(220.dp),
             factory = { ctx ->
                 BackgroundAudioWebView(ctx).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -90,6 +95,8 @@ fun YouTubeEmbedPlayer(
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    settings.userAgentString =
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
                     webChromeClient = WebChromeClient()
                     webViewClient = WebViewClient()
 
@@ -103,7 +110,7 @@ fun YouTubeEmbedPlayer(
                             @JavascriptInterface
                             fun onProgress(posSec: Float, durSec: Float, stateCode: Int) {
                                 post {
-                                    currentOnProgress(posSec, durSec, stateCode == 1)
+                                    currentOnProgress(posSec, durSec, stateCode)
                                 }
                             }
 
@@ -132,7 +139,7 @@ private fun buildYouTubeIframeHtml(initialVideoId: String): String {
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
-            html, body, #player { margin: 0; padding: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+            html, body, #player { margin: 0; padding: 0; width: 220px; height: 220px; overflow: hidden; background: transparent; }
           </style>
         </head>
         <body>
@@ -141,26 +148,33 @@ private fun buildYouTubeIframeHtml(initialVideoId: String): String {
           <script>
             var player;
             var currentVid = '$safeId';
+            var desiredPlaying = true;
             function onYouTubeIframeAPIReady() {
               player = new YT.Player('player', {
-                height: '1',
-                width: '1',
+                height: '220',
+                width: '220',
                 videoId: currentVid,
                 playerVars: {
                   'playsinline': 1,
                   'autoplay': 1,
                   'controls': 0,
                   'rel': 0,
-                  'modestbranding': 1
+                  'origin': 'https://www.youtube.com'
                 },
                 events: {
                   'onReady': function() {
                     if (window.WaveSyncBridge) WaveSyncBridge.onReady();
-                    try { player.playVideo(); } catch(e) {}
+                    if (desiredPlaying) {
+                      try { player.playVideo(); } catch(e) {}
+                    }
                   },
                   'onStateChange': function(event) {
                     if (event.data === YT.PlayerState.ENDED && window.WaveSyncBridge) {
                       WaveSyncBridge.onVideoEnded();
+                    }
+                    // If YouTube stalled on cued/unstarted while user wants playback, retry play
+                    if ((event.data === YT.PlayerState.CUED || event.data === -1) && desiredPlaying) {
+                      try { player.playVideo(); } catch(e) {}
                     }
                   }
                 }
@@ -177,15 +191,22 @@ private fun buildYouTubeIframeHtml(initialVideoId: String): String {
               }, 500);
             }
             function loadVideoByIdSafe(vid) {
-              if (player && player.loadVideoById && vid && vid !== currentVid) {
-                currentVid = vid;
-                player.loadVideoById(vid);
+              desiredPlaying = true;
+              if (player && player.loadVideoById && vid) {
+                if (vid !== currentVid) {
+                  currentVid = vid;
+                  player.loadVideoById(vid);
+                } else {
+                  player.playVideo();
+                }
               }
             }
             function playVideoSafe() {
+              desiredPlaying = true;
               if (player && player.playVideo) player.playVideo();
             }
             function pauseVideoSafe() {
+              desiredPlaying = false;
               if (player && player.pauseVideo) player.pauseVideo();
             }
             function seekToSafe(sec) {
