@@ -63,6 +63,7 @@ class PlayerController(context: Context) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var positionTickerJob: Job? = null
+    private var resolveJob: Job? = null
     private var audioBackendTemplate: String? = null
     private var pendingTrackAfterConnect: Pair<Track, String>? = null
     private var lastUserPlayRequestMs: Long = 0L
@@ -181,6 +182,8 @@ class PlayerController(context: Context) {
         val resolvedAudio = track.resolvedAudioUrl(audioBackendTemplate)
         val videoId = track.resolvedVideoId()
 
+        resolveJob?.cancel()
+
         _state.update {
             it.copy(
                 currentIndex = index,
@@ -192,35 +195,38 @@ class PlayerController(context: Context) {
         }
 
         if (resolvedAudio != null) {
+            launchExoPlayerWithUrl(track, resolvedAudio, videoId)
+        } else if (videoId != null) {
+            // Show buffering immediately while resolving direct audio stream for lock-screen/background ExoPlayer
             _state.update {
                 it.copy(
                     engineMode = PlaybackEngineMode.MP3_EXOPLAYER,
-                    activeAudioUrl = resolvedAudio,
-                    activeYouTubeVideoId = videoId,
-                    isBuffering = true,
-                    isPlaying = true
-                )
-            }
-            val controller = mediaController
-            if (controller != null) {
-                startExoPlayerTrack(track, resolvedAudio)
-            } else {
-                pendingTrackAfterConnect = track to resolvedAudio
-                connect()
-            }
-        } else if (videoId != null) {
-            mediaController?.pause()
-            mediaController?.clearMediaItems()
-            startBackgroundKeepAliveService()
-            lastUserPlayRequestMs = System.currentTimeMillis()
-            _state.update {
-                it.copy(
-                    engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
                     activeAudioUrl = null,
                     activeYouTubeVideoId = videoId,
                     isBuffering = true,
                     isPlaying = true
                 )
+            }
+            resolveJob = scope.launch {
+                val extractedStreamUrl = YouTubeAudioResolver.resolveAudioStreamUrl(videoId)
+                if (extractedStreamUrl != null) {
+                    launchExoPlayerWithUrl(track, extractedStreamUrl, videoId)
+                } else {
+                    // Fallback to Referer-compliant WebView embed if stream resolver is unreachable
+                    mediaController?.pause()
+                    mediaController?.clearMediaItems()
+                    startBackgroundKeepAliveService()
+                    lastUserPlayRequestMs = System.currentTimeMillis()
+                    _state.update {
+                        it.copy(
+                            engineMode = PlaybackEngineMode.YOUTUBE_EMBED,
+                            activeAudioUrl = null,
+                            activeYouTubeVideoId = videoId,
+                            isBuffering = true,
+                            isPlaying = true
+                        )
+                    }
+                }
             }
         } else {
             _state.update {
@@ -231,6 +237,25 @@ class PlayerController(context: Context) {
                     playbackError = "Track does not have a valid YouTube link or audio URL."
                 )
             }
+        }
+    }
+
+    private fun launchExoPlayerWithUrl(track: Track, audioUrl: String, videoId: String?) {
+        _state.update {
+            it.copy(
+                engineMode = PlaybackEngineMode.MP3_EXOPLAYER,
+                activeAudioUrl = audioUrl,
+                activeYouTubeVideoId = videoId,
+                isBuffering = true,
+                isPlaying = true
+            )
+        }
+        val controller = mediaController
+        if (controller != null) {
+            startExoPlayerTrack(track, audioUrl)
+        } else {
+            pendingTrackAfterConnect = track to audioUrl
+            connect()
         }
     }
 
@@ -266,7 +291,7 @@ class PlayerController(context: Context) {
                 _state.update {
                     it.copy(
                         isPlaying = nextPlaying,
-                        isBuffering = if (nextPlaying) true else false
+                        isBuffering = nextPlaying
                     )
                 }
             }
@@ -329,28 +354,39 @@ class PlayerController(context: Context) {
 
         _state.update { current ->
             when (stateCode) {
-                1 -> current.copy( // YT.PlayerState.PLAYING
+                1 -> current.copy(
                     positionMs = posMs,
                     durationMs = durMs,
                     isPlaying = true,
-                    isBuffering = false
+                    isBuffering = false,
+                    playbackError = null
                 )
-                2 -> current.copy( // YT.PlayerState.PAUSED
+                2 -> current.copy(
                     positionMs = posMs,
                     durationMs = durMs,
                     isPlaying = if (withinGraceWindow) current.isPlaying else false,
                     isBuffering = false
                 )
-                3 -> current.copy( // YT.PlayerState.BUFFERING
+                3 -> current.copy(
                     positionMs = posMs,
                     durationMs = durMs,
                     isBuffering = true
                 )
-                else -> current.copy( // -1 (UNSTARTED) or 5 (CUED): keep user's requested state
+                else -> current.copy(
                     positionMs = posMs,
                     durationMs = durMs
                 )
             }
+        }
+    }
+
+    fun onYouTubeError(errorCode: Int) {
+        _state.update {
+            it.copy(
+                isBuffering = false,
+                isPlaying = false,
+                playbackError = "YouTube player error ($errorCode). This video may restrict embedded playback."
+            )
         }
     }
 
@@ -367,6 +403,7 @@ class PlayerController(context: Context) {
     }
 
     fun stopAndClear() {
+        resolveJob?.cancel()
         mediaController?.stop()
         mediaController?.clearMediaItems()
         _state.value = PlayerUiState()
@@ -390,6 +427,7 @@ class PlayerController(context: Context) {
     }
 
     fun release() {
+        resolveJob?.cancel()
         positionTickerJob?.cancel()
         mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }

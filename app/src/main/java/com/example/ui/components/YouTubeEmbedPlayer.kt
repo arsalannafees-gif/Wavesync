@@ -38,10 +38,12 @@ fun YouTubeEmbedPlayer(
     seekTriggerMs: Long?,
     onProgressUpdate: (positionSec: Float, durationSec: Float, stateCode: Int) -> Unit,
     onEnded: () -> Unit,
+    onError: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currentOnProgress by rememberUpdatedState(onProgressUpdate)
     val currentOnEnded by rememberUpdatedState(onEnded)
+    val currentOnError by rememberUpdatedState(onError)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isPlayerReady by remember { mutableStateOf(false) }
 
@@ -79,8 +81,6 @@ fun YouTubeEmbedPlayer(
         }
     }
 
-    // YouTube IFrame API requires >= 200x200px viewport and non-zero opacity to allow playback.
-    // alpha(0.01f) makes it visually invisible while satisfying YouTube's player checks.
     Box(
         modifier = modifier
             .size(220.dp)
@@ -89,14 +89,13 @@ fun YouTubeEmbedPlayer(
         AndroidView(
             modifier = Modifier.size(220.dp),
             factory = { ctx ->
+                val packageReferrer = "https://${ctx.packageName}"
                 BackgroundAudioWebView(ctx).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    settings.userAgentString =
-                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
                     webChromeClient = WebChromeClient()
                     webViewClient = WebViewClient()
 
@@ -118,12 +117,18 @@ fun YouTubeEmbedPlayer(
                             fun onVideoEnded() {
                                 post { currentOnEnded() }
                             }
+
+                            @JavascriptInterface
+                            fun onPlayerError(code: Int) {
+                                post { currentOnError(code) }
+                            }
                         },
                         "WaveSyncBridge"
                     )
 
-                    val html = buildYouTubeIframeHtml(videoId)
-                    loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+                    val html = buildYouTubeIframeHtml(videoId, packageReferrer)
+                    // Base URL uses package identity so WebView sends a valid HTTP Referer header
+                    loadDataWithBaseURL(packageReferrer, html, "text/html", "UTF-8", null)
                     webViewRef = this
                 }
             }
@@ -131,13 +136,14 @@ fun YouTubeEmbedPlayer(
     }
 }
 
-private fun buildYouTubeIframeHtml(initialVideoId: String): String {
+private fun buildYouTubeIframeHtml(initialVideoId: String, originUrl: String): String {
     val safeId = initialVideoId.replace("'", "")
     return """
         <!DOCTYPE html>
         <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <meta name="referrer" content="strict-origin-when-cross-origin">
           <style>
             html, body, #player { margin: 0; padding: 0; width: 220px; height: 220px; overflow: hidden; background: transparent; }
           </style>
@@ -159,7 +165,7 @@ private fun buildYouTubeIframeHtml(initialVideoId: String): String {
                   'autoplay': 1,
                   'controls': 0,
                   'rel': 0,
-                  'origin': 'https://www.youtube.com'
+                  'origin': '$originUrl'
                 },
                 events: {
                   'onReady': function() {
@@ -168,11 +174,13 @@ private fun buildYouTubeIframeHtml(initialVideoId: String): String {
                       try { player.playVideo(); } catch(e) {}
                     }
                   },
+                  'onError': function(event) {
+                    if (window.WaveSyncBridge) WaveSyncBridge.onPlayerError(event.data || 0);
+                  },
                   'onStateChange': function(event) {
                     if (event.data === YT.PlayerState.ENDED && window.WaveSyncBridge) {
                       WaveSyncBridge.onVideoEnded();
                     }
-                    // If YouTube stalled on cued/unstarted while user wants playback, retry play
                     if ((event.data === YT.PlayerState.CUED || event.data === -1) && desiredPlaying) {
                       try { player.playVideo(); } catch(e) {}
                     }
