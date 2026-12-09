@@ -1,0 +1,6 @@
+{
+  "name": "WaveSync",
+  "description": "Mobile playlist player synced with your web app via Firebase Firestore for MP3 audio streams and YouTube track links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

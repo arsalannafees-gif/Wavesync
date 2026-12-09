@@ -1,0 +1,90 @@
+<resources>
+    <string name="app_name">WaveSync</string>
+    <string name="cd_hero_banner">WaveSync studio audio waveform banner</string>
+    <string name="cd_sync_settings">Web sync and Firebase settings</string>
+    <string name="cd_create_playlist">Create playlist</string>
+    <string name="cd_playlist_options">Playlist options</string>
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_add_track">Add YouTube or MP3 track</string>
+    <string name="cd_track_options">Track options</string>
+    <string name="cd_play_pause">Play or pause</string>
+    <string name="cd_next_track">Next track</string>
+    <string name="cd_prev_track">Previous track</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat_one">Toggle repeat one</string>
+    <string name="cd_collapse_player">Collapse player</string>
+
+    <string name="auth_subtitle_badge">WEB + MOBILE SYNC</string>
+    <string name="auth_headline">Your web playlists, ready to play anywhere.</string>
+    <string name="auth_description">Add YouTube links or MP3 streams in your web app and listen immediately on Android with real-time Firestore sync.</string>
+    <string name="auth_feat_sync_title">Real-Time Cloud Sync</string>
+    <string name="auth_feat_sync_desc">Playlists created on your web app appear here in seconds.</string>
+    <string name="auth_feat_mp3_title">Background MP3 Player</string>
+    <string name="auth_feat_mp3_desc">Streams converted MP3 URLs via Media3 with lock-screen controls.</string>
+    <string name="auth_feat_yt_title">Instant YouTube Fallback</string>
+    <string name="auth_feat_yt_desc">Plays YouTube links directly in-app before an MP3 URL is attached.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_checking">Checking session…</string>
+    <string name="auth_signing_in">Signing in…</string>
+
+    <string name="status_live_sync">Live Sync</string>
+    <string name="greeting_user">Hey, %1$s</string>
+    <string name="greeting_default">Your Audio Studio</string>
+    <string name="banner_sync_summary">%1$d synced playlists connected to your Firebase database.</string>
+    <string name="badge_mp3_backend_connected">MP3 Backend Connected</string>
+    <string name="badge_configure_web_sync">Configure Web Sync &amp; MP3 Endpoint</string>
+    <string name="your_synced_playlists">Synced Playlists</string>
+    <string name="playlist_synced_label">Synced</string>
+    <string name="empty_playlists_title">No playlists synced yet</string>
+    <string name="empty_playlists_body">Create a playlist from your web app or tap below to test two-way sync right away.</string>
+    <string name="action_new_playlist">New Playlist</string>
+    <string name="action_web_sync_guide">Web Sync Setup</string>
+    <string name="error_loading_playlists">Unable to load playlists</string>
+
+    <string name="dialog_new_playlist">New Playlist</string>
+    <string name="dialog_edit_playlist">Edit Playlist</string>
+    <string name="label_playlist_name">Playlist Name</string>
+    <string name="label_playlist_description">Description (optional)</string>
+    <string name="action_create">Create</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="playlist_fallback_title">Playlist</string>
+    <string name="playlist_stats_summary">%1$d tracks • %2$d MP3 ready</string>
+    <string name="action_play_all">Play All</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="badge_mp3_ready">MP3 Stream</string>
+    <string name="badge_youtube_embed">YouTube Embed</string>
+    <string name="action_set_mp3_url">Set MP3 Stream URL</string>
+    <string name="action_open_youtube">Open in YouTube</string>
+    <string name="action_remove_track">Remove Track</string>
+    <string name="empty_tracks_title">This playlist has no songs yet</string>
+    <string name="empty_tracks_body">Add YouTube song links from your web app, or paste a link here to test playback.</string>
+    <string name="action_add_youtube_link">Add YouTube Link</string>
+    <string name="error_loading_tracks">Unable to load tracks</string>
+
+    <string name="dialog_add_track_title">Add YouTube / MP3 Track</string>
+    <string name="label_youtube_url">YouTube URL</string>
+    <string name="label_track_title">Song Title</string>
+    <string name="label_artist_optional">Artist / Channel (optional)</string>
+    <string name="label_mp3_url_optional">MP3 Stream URL (optional)</string>
+    <string name="action_add">Add</string>
+
+    <string name="now_playing_label">NOW PLAYING</string>
+    <string name="no_track_selected">No track selected</string>
+    <string name="playback_mode_mp3_desc">Playing MP3 stream via Media3 background player</string>
+    <string name="playback_mode_yt_desc">Playing via YouTube Embed (attach MP3 URL for background audio)</string>
+    <string name="up_next_queue">Queue (%1$d)</string>
+
+    <string name="sync_config_title">Web Sync &amp; Firebase Setup</string>
+    <string name="sync_firebase_details_header">Firebase Sync Configuration</string>
+    <string name="sync_firebase_details_desc">Use these exact project, database, and path values in your web app so playlists and tracks sync in real time with this device.</string>
+    <string name="sync_mp3_backend_header">Web MP3 Endpoint (Optional)</string>
+    <string name="sync_mp3_backend_desc">If your web backend serves MP3 audio by video ID instead of saving audioUrl per track, enter your endpoint template using {videoId}.</string>
+    <string name="label_mp3_backend_template">MP3 Endpoint Template</string>
+    <string name="action_save_endpoint">Save MP3 Endpoint</string>
+    <string name="account_label">Signed-in Account</string>
+    <string name="action_sign_out">Sign Out</string>
+</resources>
