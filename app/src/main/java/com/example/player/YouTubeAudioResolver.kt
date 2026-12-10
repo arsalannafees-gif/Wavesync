@@ -25,13 +25,13 @@ object YouTubeAudioResolver {
         val cleanId = videoId.trim()
         if (cleanId.isEmpty()) return@withContext null
 
+        // 1. Try Piped audio streams
         for (base in pipedInstances) {
-            var conn: HttpURLConnection? = null
             try {
                 val url = URL("$base/streams/$cleanId")
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000
-                    readTimeout = 4000
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4500
+                    readTimeout = 4500
                     setRequestProperty("User-Agent", "WaveSync-Android/1.0")
                 }
                 if (conn.responseCode == 200) {
@@ -59,18 +59,16 @@ object YouTubeAudioResolver {
                 }
             } catch (e: Exception) {
                 Log.w("YouTubeAudioResolver", "Piped $base failed: ${e.message}")
-            } finally {
-                conn?.disconnect()
             }
         }
 
+        // 2. Try Invidious adaptive audio formats
         for (base in invidiousInstances) {
-            var conn: HttpURLConnection? = null
             try {
                 val url = URL("$base/api/v1/videos/$cleanId")
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000
-                    readTimeout = 4000
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4500
+                    readTimeout = 4500
                     setRequestProperty("User-Agent", "WaveSync-Android/1.0")
                 }
                 if (conn.responseCode == 200) {
@@ -90,8 +88,6 @@ object YouTubeAudioResolver {
                 }
             } catch (e: Exception) {
                 Log.w("YouTubeAudioResolver", "Invidious $base failed: ${e.message}")
-            } finally {
-                conn?.disconnect()
             }
         }
 
