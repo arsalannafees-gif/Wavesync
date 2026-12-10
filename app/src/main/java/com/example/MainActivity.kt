@@ -37,6 +37,7 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.auth.EmailAuthHelper
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOut
@@ -57,6 +58,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +98,7 @@ fun WaveSyncApp() {
     var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var authInfo by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         if (currentUser == null) {
@@ -124,9 +127,60 @@ fun WaveSyncApp() {
         AuthScreen(
             isSigningIn = isSigningIn,
             errorMessage = authError,
+            infoMessage = authInfo,
+            onClearMessages = {
+                authError = null
+                authInfo = null
+            },
+            onEmailSignInClick = { email, password ->
+                scope.launch {
+                    isSigningIn = true
+                    authError = null
+                    authInfo = null
+                    EmailAuthHelper.signInWithEmail(email, password)
+                        .onSuccess { signedInUser ->
+                            currentUser = signedInUser
+                        }
+                        .onFailure { err ->
+                            authError = err.message ?: "Sign-in failed."
+                        }
+                    isSigningIn = false
+                }
+            },
+            onEmailSignUpClick = { displayName, email, password ->
+                scope.launch {
+                    isSigningIn = true
+                    authError = null
+                    authInfo = null
+                    EmailAuthHelper.signUpWithEmail(displayName, email, password)
+                        .onSuccess { createdUser ->
+                            currentUser = createdUser
+                        }
+                        .onFailure { err ->
+                            authError = err.message ?: "Could not create account."
+                        }
+                    isSigningIn = false
+                }
+            },
+            onResetPasswordClick = { email ->
+                scope.launch {
+                    isSigningIn = true
+                    authError = null
+                    authInfo = null
+                    EmailAuthHelper.sendPasswordResetEmail(email)
+                        .onSuccess {
+                            authInfo = "Password reset link sent to ${email.trim()}. Check your inbox."
+                        }
+                        .onFailure { err ->
+                            authError = err.message ?: "Could not send reset email."
+                        }
+                    isSigningIn = false
+                }
+            },
             onGoogleSignInClick = {
                 isSigningIn = true
                 authError = null
+                authInfo = null
                 onGoogleSignInClicked(
                     context = context,
                     credentialManager = credentialManager,
