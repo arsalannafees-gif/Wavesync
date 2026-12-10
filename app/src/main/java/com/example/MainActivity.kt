@@ -16,7 +16,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.auth.GoogleAuthHelper
+import com.example.auth.attemptAutoSignIn
+import com.example.auth.onGoogleSignInClicked
+import com.example.auth.signOut
 import com.example.data.WaveSyncRepository
 import com.example.data.model.Playlist
 import com.example.data.model.UiState
@@ -49,20 +51,19 @@ import com.example.ui.components.YouTubeEmbedPlayer
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.PlaylistDetailScreen
 import com.example.ui.screens.PlaylistsScreen
-import com.example.ui.theme.AppTheme
+import com.example.ui.theme.WaveSyncTheme
 import com.example.ui.viewmodel.LibraryViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppTheme {
+            WaveSyncTheme {
                 WaveSyncApp()
             }
         }
@@ -74,6 +75,7 @@ fun WaveSyncApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -95,6 +97,18 @@ fun WaveSyncApp() {
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        if (currentUser == null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onUnauthenticated = { },
+                scope = scope
+            )
+        }
+    }
+
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
@@ -111,18 +125,24 @@ fun WaveSyncApp() {
             isSigningIn = isSigningIn,
             errorMessage = authError,
             onGoogleSignInClick = {
-                scope.launch {
-                    isSigningIn = true
-                    authError = null
-                    GoogleAuthHelper.signInWithGoogle(context)
-                        .onSuccess { signedInUser ->
-                            currentUser = signedInUser
-                        }
-                        .onFailure { err ->
-                            authError = err.localizedMessage ?: "Sign-in failed. Please try again."
-                        }
-                    isSigningIn = false
-                }
+                isSigningIn = true
+                authError = null
+                onGoogleSignInClicked(
+                    context = context,
+                    credentialManager = credentialManager,
+                    onAuthSuccess = {
+                        isSigningIn = false
+                        currentUser = Firebase.auth.currentUser
+                    },
+                    onAuthError = { msg ->
+                        isSigningIn = false
+                        authError = msg
+                    },
+                    scope = scope,
+                    onAuthCancelled = {
+                        isSigningIn = false
+                    }
+                )
             }
         )
     } else {
@@ -130,10 +150,13 @@ fun WaveSyncApp() {
             user = user,
             snackbarHostState = snackbarHostState,
             onSignOut = {
-                scope.launch {
-                    GoogleAuthHelper.signOut(context)
-                    currentUser = null
-                }
+                signOut(
+                    credentialManager = credentialManager,
+                    scope = scope,
+                    onSignOutComplete = {
+                        currentUser = null
+                    }
+                )
             }
         )
     }
