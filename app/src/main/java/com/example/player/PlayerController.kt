@@ -53,7 +53,7 @@ data class PlayerUiState(
         get() = queue.getOrNull(currentIndex)
 }
 
-class PlayerController(context: Context) {
+class PlayerController(context: Context) : PlaybackMediaBridge.TransportListener {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -64,14 +64,21 @@ class PlayerController(context: Context) {
     private var mediaController: MediaController? = null
     private var positionTickerJob: Job? = null
     private var resolveJob: Job? = null
+    private var prefetchJob: Job? = null
     private var audioBackendTemplate: String? = null
     private var pendingTrackAfterConnect: Pair<Track, String>? = null
     private var lastUserPlayRequestMs: Long = 0L
+    private var lastNotificationSyncMs: Long = 0L
+
+    init {
+        PlaybackMediaBridge.listener = this
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (_state.value.engineMode == PlaybackEngineMode.MP3_EXOPLAYER) {
                 _state.update { it.copy(isPlaying = isPlaying) }
+                syncMediaNotification(force = true)
             }
         }
 
@@ -82,6 +89,7 @@ class PlayerController(context: Context) {
                 Player.STATE_READY -> {
                     val dur = mediaController?.duration?.coerceAtLeast(0L) ?: 0L
                     _state.update { it.copy(isBuffering = false, durationMs = dur, playbackError = null) }
+                    syncMediaNotification(force = true)
                 }
                 Player.STATE_ENDED -> {
                     _state.update { it.copy(isBuffering = false, isPlaying = false) }
@@ -96,7 +104,6 @@ class PlayerController(context: Context) {
             val current = _state.value.currentTrack
             val fallbackVid = current?.resolvedVideoId()
             if (fallbackVid != null) {
-                startBackgroundKeepAliveService()
                 lastUserPlayRequestMs = System.currentTimeMillis()
                 _state.update {
                     it.copy(
@@ -107,6 +114,7 @@ class PlayerController(context: Context) {
                         playbackError = null
                     )
                 }
+                syncMediaNotification(force = true)
             } else {
                 _state.update {
                     it.copy(
@@ -115,14 +123,48 @@ class PlayerController(context: Context) {
                         playbackError = error.localizedMessage ?: "Unable to play audio stream."
                     )
                 }
+                syncMediaNotification(force = true)
             }
         }
     }
 
-    private fun startBackgroundKeepAliveService() {
+    override fun onPlayRequested() {
+        if (!_state.value.isPlaying) togglePlayPause()
+    }
+
+    override fun onPauseRequested() {
+        if (_state.value.isPlaying) togglePlayPause()
+    }
+
+    override fun onSkipNextRequested() {
+        skipNext()
+    }
+
+    override fun onSkipPreviousRequested() {
+        skipPrevious()
+    }
+
+    override fun onSeekToRequested(posMs: Long) {
+        seekTo(posMs)
+    }
+
+    private fun syncMediaNotification(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastNotificationSyncMs) < 1500L) return
+        val s = _state.value
+        val track = s.currentTrack ?: return
+        lastNotificationSyncMs = now
+
         try {
             val intent = Intent(appContext, PlaybackService::class.java).apply {
-                action = PlaybackService.ACTION_START_KEEP_ALIVE
+                action = PlaybackService.ACTION_UPDATE_MEDIA_STATE
+                putExtra(PlaybackService.EXTRA_TITLE, track.title)
+                putExtra(PlaybackService.EXTRA_ARTIST, track.artist ?: "WaveSync")
+                putExtra(PlaybackService.EXTRA_PLAYLIST, s.playlistName.ifBlank { "WaveSync" })
+                putExtra(PlaybackService.EXTRA_ARTWORK_URL, track.resolvedThumbnailUrl())
+                putExtra(PlaybackService.EXTRA_IS_PLAYING, s.isPlaying)
+                putExtra(PlaybackService.EXTRA_POSITION_MS, s.positionMs)
+                putExtra(PlaybackService.EXTRA_DURATION_MS, s.durationMs)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 appContext.startForegroundService(intent)
@@ -130,18 +172,18 @@ class PlayerController(context: Context) {
                 appContext.startService(intent)
             }
         } catch (e: Exception) {
-            Log.w("PlayerController", "Could not start foreground keep-alive service: ${e.message}")
+            Log.w("PlayerController", "Could not update media notification: ${e.message}")
         }
     }
 
-    private fun stopBackgroundKeepAliveService() {
+    private fun stopMediaNotification() {
         try {
             val intent = Intent(appContext, PlaybackService::class.java).apply {
                 action = PlaybackService.ACTION_STOP_KEEP_ALIVE
             }
             appContext.startService(intent)
         } catch (e: Exception) {
-            Log.w("PlayerController", "Could not stop foreground keep-alive service: ${e.message}")
+            Log.w("PlayerController", "Could not stop media notification: ${e.message}")
         }
     }
 
@@ -150,6 +192,7 @@ class PlayerController(context: Context) {
     }
 
     fun connect() {
+        PlaybackMediaBridge.listener = this
         if (controllerFuture != null) return
         val sessionToken = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
         val future = MediaController.Builder(appContext, sessionToken).buildAsync()
@@ -186,6 +229,26 @@ class PlayerController(context: Context) {
             )
         }
         playIndex(safeIndex)
+    }
+
+    private fun prefetchUpcomingTracks(startIndex: Int) {
+        prefetchJob?.cancel()
+        val queue = _state.value.queue
+        if (queue.size <= 1) return
+        prefetchJob = scope.launch(Dispatchers.IO) {
+            val indicesToWarm = listOf(
+                (startIndex + 1) % queue.size,
+                (startIndex + 2) % queue.size
+            ).distinct().filter { it != startIndex }
+            for (idx in indicesToWarm) {
+                val nextTrack = queue.getOrNull(idx) ?: continue
+                if (nextTrack.resolvedAudioUrl(audioBackendTemplate) != null) continue
+                val vid = nextTrack.resolvedVideoId() ?: continue
+                if (YouTubeAudioResolver.getCachedUrl(vid) == null) {
+                    YouTubeAudioResolver.resolveAudioStreamUrl(vid)
+                }
+            }
+        }
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -261,10 +324,19 @@ class PlayerController(context: Context) {
             )
         }
 
+        prefetchUpcomingTracks(index)
+
         if (resolvedAudio != null) {
-            stopBackgroundKeepAliveService()
             launchExoPlayerWithUrl(track, resolvedAudio, videoId)
+            syncMediaNotification(force = true)
         } else if (videoId != null) {
+            val cachedUrl = YouTubeAudioResolver.getCachedUrl(videoId)
+            if (cachedUrl != null) {
+                launchExoPlayerWithUrl(track, cachedUrl, videoId)
+                syncMediaNotification(force = true)
+                return
+            }
+
             _state.update {
                 it.copy(
                     engineMode = PlaybackEngineMode.MP3_EXOPLAYER,
@@ -274,15 +346,16 @@ class PlayerController(context: Context) {
                     isPlaying = true
                 )
             }
+            syncMediaNotification(force = true)
+
             resolveJob = scope.launch {
                 val extractedStreamUrl = YouTubeAudioResolver.resolveAudioStreamUrl(videoId)
                 if (extractedStreamUrl != null) {
-                    stopBackgroundKeepAliveService()
                     launchExoPlayerWithUrl(track, extractedStreamUrl, videoId)
+                    syncMediaNotification(force = true)
                 } else {
                     mediaController?.pause()
                     mediaController?.clearMediaItems()
-                    startBackgroundKeepAliveService()
                     lastUserPlayRequestMs = System.currentTimeMillis()
                     _state.update {
                         it.copy(
@@ -293,6 +366,7 @@ class PlayerController(context: Context) {
                             isPlaying = true
                         )
                     }
+                    syncMediaNotification(force = true)
                 }
             }
         } else {
@@ -348,14 +422,12 @@ class PlayerController(context: Context) {
             PlaybackEngineMode.MP3_EXOPLAYER -> {
                 val controller = mediaController ?: return
                 if (controller.isPlaying) controller.pause() else controller.play()
+                syncMediaNotification(force = true)
             }
             PlaybackEngineMode.YOUTUBE_EMBED -> {
                 val nextPlaying = !_state.value.isPlaying
                 if (nextPlaying) {
-                    startBackgroundKeepAliveService()
                     lastUserPlayRequestMs = System.currentTimeMillis()
-                } else {
-                    stopBackgroundKeepAliveService()
                 }
                 _state.update {
                     it.copy(
@@ -363,6 +435,7 @@ class PlayerController(context: Context) {
                         isBuffering = nextPlaying
                     )
                 }
+                syncMediaNotification(force = true)
             }
             PlaybackEngineMode.IDLE -> {
                 val idx = _state.value.currentIndex
@@ -382,6 +455,7 @@ class PlayerController(context: Context) {
                 seekTriggerMs = if (it.engineMode == PlaybackEngineMode.YOUTUBE_EMBED) clamped else null
             )
         }
+        syncMediaNotification(force = true)
     }
 
     fun skipNext() {
@@ -420,6 +494,7 @@ class PlayerController(context: Context) {
         val posMs = (positionSec * 1000f).toLong().coerceAtLeast(0L)
         val durMs = (durationSec * 1000f).toLong().coerceAtLeast(0L)
         val withinGraceWindow = (System.currentTimeMillis() - lastUserPlayRequestMs) < 2500L
+        val wasPlaying = _state.value.isPlaying
 
         _state.update { current ->
             when (stateCode) {
@@ -447,10 +522,11 @@ class PlayerController(context: Context) {
                 )
             }
         }
+        val nowPlaying = _state.value.isPlaying
+        syncMediaNotification(force = (wasPlaying != nowPlaying))
     }
 
     fun onYouTubeError(errorCode: Int) {
-        stopBackgroundKeepAliveService()
         _state.update {
             it.copy(
                 isBuffering = false,
@@ -458,6 +534,7 @@ class PlayerController(context: Context) {
                 playbackError = "Playback unavailable ($errorCode). Skipping may resolve."
             )
         }
+        syncMediaNotification(force = true)
     }
 
     fun onTrackEnded() {
@@ -468,14 +545,15 @@ class PlayerController(context: Context) {
         } else if (s.currentIndex < s.queue.lastIndex || s.shuffleEnabled) {
             skipNext()
         } else {
-            stopBackgroundKeepAliveService()
             _state.update { it.copy(isPlaying = false) }
+            syncMediaNotification(force = true)
         }
     }
 
     fun stopAndClear() {
         resolveJob?.cancel()
-        stopBackgroundKeepAliveService()
+        prefetchJob?.cancel()
+        stopMediaNotification()
         mediaController?.stop()
         mediaController?.clearMediaItems()
         _state.value = PlayerUiState()
@@ -491,6 +569,9 @@ class PlayerController(context: Context) {
                         val pos = controller.currentPosition.coerceAtLeast(0L)
                         val dur = controller.duration.coerceAtLeast(0L)
                         _state.update { it.copy(positionMs = pos, durationMs = dur) }
+                        if (controller.isPlaying) {
+                            syncMediaNotification(force = false)
+                        }
                     }
                 }
                 delay(500L)
@@ -500,8 +581,11 @@ class PlayerController(context: Context) {
 
     fun release() {
         resolveJob?.cancel()
+        prefetchJob?.cancel()
         positionTickerJob?.cancel()
-        stopBackgroundKeepAliveService()
+        if (PlaybackMediaBridge.listener === this) {
+            PlaybackMediaBridge.listener = null
+        }
         mediaController?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null

@@ -128,7 +128,9 @@ fun PlaylistThumbnailGrid(
             }
 
             else -> {
-                val extraCount = (effectiveCount - 3).coerceAtLeast(1)
+                // 3 visible full tiles + 4th tile showing remaining count when > 4 tracks (e.g., 7 tracks -> 4+)
+                val remainingAfterThree = effectiveCount - 3
+                val showOverflowBadge = effectiveCount > 4
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(1.5.dp)
@@ -182,18 +184,20 @@ fun PlaylistThumbnailGrid(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.65f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${extraCount}+",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                            if (showOverflowBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.65f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${remainingAfterThree}+",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.PlaylistPreviewMeta
 import com.example.data.WaveSyncRepository
 import com.example.data.model.Playlist
 import com.example.data.model.UiState
@@ -72,7 +73,7 @@ import com.example.ui.components.PlaylistThumbnailGrid
 @Composable
 fun PlaylistsScreen(
     playlistsState: UiState<List<Playlist>>,
-    playlistThumbnails: Map<String, List<String>>,
+    playlistPreviewMeta: Map<String, PlaylistPreviewMeta>,
     userDisplayName: String?,
     userEmail: String?,
     bottomPaddingForMiniPlayer: Boolean,
@@ -268,12 +269,19 @@ fun PlaylistsScreen(
                                 )
                             }
                             items(playlists, key = { it.id }) { playlist ->
-                                val thumbs = playlistThumbnails[playlist.id]
+                                val meta = playlistPreviewMeta[playlist.id]
+                                val thumbs = meta?.thumbnails
                                     ?: playlist.coverThumbnails
                                     ?: emptyList()
+                                val totalCount = maxOf(
+                                    meta?.totalCount ?: 0,
+                                    (playlist.trackCount ?: 0L).toInt(),
+                                    thumbs.size
+                                )
                                 PlaylistCard(
                                     playlist = playlist,
                                     thumbnails = thumbs,
+                                    totalTrackCount = totalCount,
                                     onClick = { onOpenPlaylist(playlist) },
                                     onEdit = { editingPlaylist = playlist },
                                     onDelete = { onDeletePlaylist(playlist.id) }
@@ -319,13 +327,14 @@ fun PlaylistsScreen(
 private fun PlaylistCard(
     playlist: Playlist,
     thumbnails: List<String>,
+    totalTrackCount: Int,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val isFavPlaylist = playlist.isFavorites == true || playlist.id == WaveSyncRepository.FAVORITES_PLAYLIST_ID
-    val count = (playlist.trackCount ?: thumbnails.size.toLong()).toInt()
+    val count = totalTrackCount
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,

@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.PlaylistPreviewMeta
 import com.example.data.WaveSyncRepository
 import com.example.data.model.Playlist
 import com.example.data.model.Track
@@ -39,8 +40,8 @@ class LibraryViewModel(
 
     private val selectedPlaylistId = MutableStateFlow<String?>(null)
 
-    private val _playlistThumbnails = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-    val playlistThumbnails: StateFlow<Map<String, List<String>>> = _playlistThumbnails.asStateFlow()
+    private val _playlistPreviewMeta = MutableStateFlow<Map<String, PlaylistPreviewMeta>>(emptyMap())
+    val playlistPreviewMeta: StateFlow<Map<String, PlaylistPreviewMeta>> = _playlistPreviewMeta.asStateFlow()
 
     val userProfile: StateFlow<UserProfile?> = repository.observeUserProfile(currentUserId)
         .catch { error ->
@@ -60,13 +61,16 @@ class LibraryViewModel(
     val playlistsState: StateFlow<UiState<List<Playlist>>> = repository.observePlaylists(currentUserId)
         .map<List<Playlist>, UiState<List<Playlist>>> { list ->
             list.forEach { pl ->
-                val stored = pl.coverThumbnails
-                if (!stored.isNullOrEmpty()) {
-                    _playlistThumbnails.update { it + (pl.id to stored) }
-                } else if (!_playlistThumbnails.value.containsKey(pl.id)) {
+                val storedThumbs = pl.coverThumbnails
+                val storedCount = pl.trackCount?.toInt()
+                if (!storedThumbs.isNullOrEmpty() && storedCount != null && storedCount > 0) {
+                    _playlistPreviewMeta.update {
+                        it + (pl.id to PlaylistPreviewMeta(thumbnails = storedThumbs, totalCount = storedCount))
+                    }
+                } else if (!_playlistPreviewMeta.value.containsKey(pl.id)) {
                     viewModelScope.launch {
-                        val fetched = repository.fetchPlaylistPreviewThumbnails(currentUserId, pl.id)
-                        _playlistThumbnails.update { it + (pl.id to fetched) }
+                        val meta = repository.fetchPlaylistPreviewMeta(currentUserId, pl.id)
+                        _playlistPreviewMeta.update { it + (pl.id to meta) }
                     }
                 }
             }
@@ -95,7 +99,9 @@ class LibraryViewModel(
                 repository.observeTracks(currentUserId, playlistId)
                     .map<List<Track>, UiState<List<Track>>> { tracks ->
                         val thumbs = tracks.mapNotNull { it.resolvedThumbnailUrl() }.take(4)
-                        _playlistThumbnails.update { it + (playlistId to thumbs) }
+                        _playlistPreviewMeta.update {
+                            it + (playlistId to PlaylistPreviewMeta(thumbnails = thumbs, totalCount = tracks.size))
+                        }
                         UiState.Success(tracks)
                     }
                     .catch { error ->
@@ -162,6 +168,8 @@ class LibraryViewModel(
     }
 
     fun toggleFavorite(track: Track, onUpdated: (Boolean) -> Unit = {}) {
+        val optimisticNext = !(track.isFavorite == true)
+        onUpdated(optimisticNext)
         viewModelScope.launch {
             repository.toggleTrackFavorite(currentUserId, track)
                 .onSuccess { isFav ->
@@ -169,6 +177,7 @@ class LibraryViewModel(
                     onUpdated(isFav)
                 }
                 .onFailure { err ->
+                    onUpdated(!optimisticNext)
                     _events.tryEmit(err.message ?: "Could not update favorite")
                 }
         }

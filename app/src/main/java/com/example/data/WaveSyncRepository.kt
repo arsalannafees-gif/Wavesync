@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import com.example.R
 import com.example.data.model.Playlist
 import com.example.data.model.Track
@@ -15,6 +16,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +25,11 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+
+data class PlaylistPreviewMeta(
+    val thumbnails: List<String>,
+    val totalCount: Int
+)
 
 class WaveSyncRepository(
     private val db: FirebaseFirestore,
@@ -40,7 +47,7 @@ class WaveSyncRepository(
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+            ?: throw IllegalStateException("User must be signed in before accessing Firestore.")
     }
 
     suspend fun ensureUserProfile(user: FirebaseUser): Result<Unit> {
@@ -188,21 +195,32 @@ class WaveSyncRepository(
         )
     }
 
-    suspend fun fetchPlaylistPreviewThumbnails(userId: String, playlistId: String): List<String> {
+    suspend fun fetchPlaylistPreviewMeta(userId: String, playlistId: String): PlaylistPreviewMeta {
         return try {
             val uid = requireUserId()
             check(uid == userId)
-            val snap = db.collection("users").document(uid)
+            val playlistRef = db.collection("users").document(uid)
                 .collection("playlists").document(playlistId)
-                .collection("tracks")
-                .limit(4)
-                .get()
-                .await()
-            snap.toObjects(Track::class.java)
-                .mapNotNull { it.resolvedThumbnailUrl() }
-                .take(4)
+            val snap = playlistRef.collection("tracks").get().await()
+            val tracks = snap.toObjects(Track::class.java)
+                .sortedWith(
+                    compareBy<Track> { it.orderIndex ?: Long.MAX_VALUE }
+                        .thenBy { it.createdAt ?: Timestamp(0, 0) }
+                )
+            val thumbs = tracks.mapNotNull { it.resolvedThumbnailUrl() }.take(4)
+            val total = tracks.size
+            // Backfill playlist metadata in Firestore so trackCount & coverThumbnails stay accurate
+            runCatching {
+                playlistRef.update(
+                    mapOf(
+                        "trackCount" to total.toLong(),
+                        "coverThumbnails" to thumbs
+                    )
+                ).await()
+            }
+            PlaylistPreviewMeta(thumbnails = thumbs, totalCount = total)
         } catch (_: Exception) {
-            emptyList()
+            PlaylistPreviewMeta(thumbnails = emptyList(), totalCount = 0)
         }
     }
 
@@ -224,7 +242,8 @@ class WaveSyncRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("WaveSyncRepository", "syncPlaylistMetadataFromTracks failed: ${e.message}")
         }
     }
 
@@ -327,70 +346,125 @@ class WaveSyncRepository(
             check(uid == userId) { "Signed-in user mismatch" }
             val nextFav = !(track.isFavorite == true)
 
-            if (track.playlistId.isNotBlank() && track.id.isNotBlank()) {
-                val trackRef = db.collection("users").document(uid)
-                    .collection("playlists").document(track.playlistId)
-                    .collection("tracks").document(track.id)
-                runCatching {
-                    trackRef.update(
-                        mapOf(
-                            "isFavorite" to nextFav,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    ).await()
-                }
-            }
-
             val favPlaylistRef = db.collection("users").document(uid)
                 .collection("playlists").document(FAVORITES_PLAYLIST_ID)
-            val favPlaylistSnap = favPlaylistRef.get().await()
-            if (!favPlaylistSnap.exists() && nextFav) {
-                favPlaylistRef.set(
-                    mapOf(
-                        "userId" to uid,
-                        "name" to "Favorites",
-                        "description" to "Liked tracks",
-                        "trackCount" to 0L,
-                        "coverThumbnails" to emptyList<String>(),
-                        "isFavorites" to true,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
 
-            val videoKey = track.resolvedVideoId() ?: track.id.ifBlank { track.title.hashCode().toString() }
-            val favTrackId = "fav_${videoKey.replace(Regex("[^a-zA-Z0-9_-]"), "_")}".take(120)
+            val videoKey = track.resolvedVideoId()
+                ?: track.id.removePrefix("fav_").ifBlank { track.title.hashCode().toString() }
+            val safeKey = videoKey.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "track" }
+            val favTrackId = "fav_$safeKey".take(120)
             val favTrackRef = favPlaylistRef.collection("tracks").document(favTrackId)
 
             if (nextFav) {
-                val payload = mapOf(
+                val favPlaylistSnap = favPlaylistRef.get().await()
+                if (!favPlaylistSnap.exists()) {
+                    // Create with baseline fields first so both legacy and updated Firestore rules accept it
+                    favPlaylistRef.set(
+                        mapOf(
+                            "userId" to uid,
+                            "name" to "Favorites",
+                            "description" to "Liked tracks",
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                    runCatching {
+                        favPlaylistRef.update(
+                            mapOf(
+                                "isFavorites" to true,
+                                "trackCount" to 1L,
+                                "coverThumbnails" to listOfNotNull(track.resolvedThumbnailUrl()),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        ).await()
+                    }
+                }
+
+                val baseTrackPayload = mapOf(
                     "userId" to uid,
                     "playlistId" to FAVORITES_PLAYLIST_ID,
                     "title" to track.title.take(160),
                     "artist" to track.artist?.take(120),
-                    "youtubeUrl" to track.youtubeUrl.take(500),
+                    "youtubeUrl" to track.youtubeUrl.ifBlank { "https://youtube.com" }.take(500),
                     "youtubeVideoId" to track.resolvedVideoId(),
                     "audioUrl" to track.audioUrl?.take(1000),
                     "thumbnailUrl" to track.resolvedThumbnailUrl()?.take(500),
                     "durationSec" to track.durationSec,
                     "orderIndex" to 0L,
                     "status" to (track.status ?: "youtube_only"),
-                    "isFavorite" to true,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
-                favTrackRef.set(payload).await()
+
+                favTrackRef.set(baseTrackPayload).await()
+                runCatching {
+                    favTrackRef.update(
+                        mapOf(
+                            "isFavorite" to true,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
                 syncPlaylistMetadataFromTracks(uid, FAVORITES_PLAYLIST_ID)
-            } else if (favPlaylistSnap.exists()) {
+            } else {
                 runCatching { favTrackRef.delete().await() }
+                if (track.playlistId == FAVORITES_PLAYLIST_ID && track.id.isNotBlank() && track.id != favTrackId) {
+                    runCatching {
+                        favPlaylistRef.collection("tracks").document(track.id).delete().await()
+                    }
+                }
                 syncPlaylistMetadataFromTracks(uid, FAVORITES_PLAYLIST_ID)
+            }
+
+            // Update `isFavorite` on the source track document (and any matching videoId tracks)
+            if (track.playlistId.isNotBlank() &&
+                track.playlistId != FAVORITES_PLAYLIST_ID &&
+                track.id.isNotBlank()
+            ) {
+                runCatching {
+                    db.collection("users").document(uid)
+                        .collection("playlists").document(track.playlistId)
+                        .collection("tracks").document(track.id)
+                        .set(
+                            mapOf(
+                                "isFavorite" to nextFav,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            ),
+                            SetOptions.merge()
+                        )
+                        .await()
+                }
+            }
+
+            // Also sync matching tracks in user's other playlists if un-favoriting from Favorites playlist
+            if (track.playlistId == FAVORITES_PLAYLIST_ID) {
+                runCatching {
+                    val playlistsSnap = db.collection("users").document(uid).collection("playlists").get().await()
+                    for (plDoc in playlistsSnap.documents) {
+                        if (plDoc.id == FAVORITES_PLAYLIST_ID) continue
+                        val tracksSnap = plDoc.reference.collection("tracks").get().await()
+                        for (tDoc in tracksSnap.documents) {
+                            val tObj = tDoc.toObject(Track::class.java) ?: continue
+                            val sameVid = track.resolvedVideoId() != null && tObj.resolvedVideoId() == track.resolvedVideoId()
+                            val sameUrl = track.youtubeUrl.isNotBlank() && tObj.youtubeUrl == track.youtubeUrl
+                            if (sameVid || sameUrl) {
+                                tDoc.reference.update(
+                                    mapOf(
+                                        "isFavorite" to nextFav,
+                                        "updatedAt" to FieldValue.serverTimestamp()
+                                    )
+                                ).await()
+                            }
+                        }
+                    }
+                }
             }
 
             Result.success(nextFav)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Log.e("WaveSyncRepository", "toggleTrackFavorite failed", e)
             Result.failure(e)
         }
     }

@@ -246,7 +246,7 @@ private fun AuthenticatedWaveSyncShell(
     }
 
     val playlistsState by libraryViewModel.playlistsState.collectAsState()
-    val playlistThumbnails by libraryViewModel.playlistThumbnails.collectAsState()
+    val playlistPreviewMeta by libraryViewModel.playlistPreviewMeta.collectAsState()
     val tracksState by libraryViewModel.tracksState.collectAsState()
     val userProfile by libraryViewModel.userProfile.collectAsState()
     val playerState by playerController.state.collectAsState()
@@ -296,7 +296,7 @@ private fun AuthenticatedWaveSyncShell(
             if (openedPlaylistId == null) {
                 PlaylistsScreen(
                     playlistsState = playlistsState,
-                    playlistThumbnails = playlistThumbnails,
+                    playlistPreviewMeta = playlistPreviewMeta,
                     userDisplayName = user.displayName,
                     userEmail = user.email,
                     bottomPaddingForMiniPlayer = hasMiniPlayer,
