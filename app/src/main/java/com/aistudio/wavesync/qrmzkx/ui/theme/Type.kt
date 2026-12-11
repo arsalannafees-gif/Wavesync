@@ -4,41 +4,28 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
-import com.aistudio.wavesync.qrmzkx.R
 
-val fontProvider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
-)
-
-val RighteousFamily = FontFamily(
-    Font(googleFont = GoogleFont("Righteous"), fontProvider = fontProvider, weight = FontWeight.Normal)
-)
-
-val SpaceGroteskFamily = FontFamily(
-    Font(googleFont = GoogleFont("Space Grotesk"), fontProvider = fontProvider, weight = FontWeight.Normal),
-    Font(googleFont = GoogleFont("Space Grotesk"), fontProvider = fontProvider, weight = FontWeight.Medium),
-    Font(googleFont = GoogleFont("Space Grotesk"), fontProvider = fontProvider, weight = FontWeight.Bold),
-)
-
-val Vt323Family = FontFamily(
-    Font(googleFont = GoogleFont("VT323"), fontProvider = fontProvider, weight = FontWeight.Normal)
-)
+/**
+ * Compiles out-of-the-box with zero extra Gradle dependencies or font_certs.xml.
+ * To swap in custom Righteous, Space Grotesk, and VT323 fonts:
+ * 1. Drop righteous_regular.ttf, space_grotesk.ttf, and vt323_regular.ttf into res/font/
+ * 2. Replace FontFamily.SansSerif / FontFamily.Monospace with FontFamily(Font(R.font.<name>))
+ */
+val RighteousFamily: FontFamily = FontFamily.SansSerif
+val SpaceGroteskFamily: FontFamily = FontFamily.SansSerif
+val Vt323Family: FontFamily = FontFamily.Monospace
 
 val HiFi79Typography = Typography(
     displaySmall = TextStyle(
         fontFamily = RighteousFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 30.sp,
         lineHeight = 36.sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = RighteousFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
     ),
@@ -66,10 +53,9 @@ val HiFi79Typography = Typography(
         fontSize = 12.sp,
         lineHeight = 16.sp,
     ),
-    // Dedicated LED tape counter style
     labelLarge = TextStyle(
         fontFamily = Vt323Family,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 22.sp,
         letterSpacing = 1.2.sp,

@@ -33,9 +33,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
 
 @Composable
 fun PianoKeyTransport(
@@ -153,43 +151,5 @@ private fun MechanicalKey(
                 tint = iconTint
             )
         }
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun PianoKeyTransportPlayingPreview() {
-    WaveSyncTheme {
-        PianoKeyTransport(
-            isPlaying = true,
-            isLoading = false,
-            shuffleEnabled = true,
-            repeatEnabled = false,
-            onToggleShuffle = {},
-            onPrevious = {},
-            onPlayPause = {},
-            onNext = {},
-            onToggleRepeat = {},
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun PianoKeyTransportLoadingPreview() {
-    WaveSyncTheme {
-        PianoKeyTransport(
-            isPlaying = false,
-            isLoading = true,
-            shuffleEnabled = false,
-            repeatEnabled = true,
-            onToggleShuffle = {},
-            onPrevious = {},
-            onPlayPause = {},
-            onNext = {},
-            onToggleRepeat = {},
-            modifier = Modifier.padding(16.dp)
-        )
     }
 }

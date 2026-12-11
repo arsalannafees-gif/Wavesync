@@ -14,9 +14,6 @@ import com.aistudio.wavesync.qrmzkx.metrics.PlaybackMetricsLogger
 @OptIn(UnstableApi::class)
 object WaveSyncPlayerFactory {
 
-    /**
-     * Builds a single persistent ExoPlayer tuned for sub-1s start latency and next-track preloading.
-     */
     fun create(
         context: Context,
         currentTrackIdProvider: () -> String?,

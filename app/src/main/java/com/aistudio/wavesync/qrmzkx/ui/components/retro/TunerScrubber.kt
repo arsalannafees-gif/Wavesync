@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,9 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
 
 @Composable
 fun TunerScrubber(
@@ -84,7 +81,6 @@ fun TunerScrubber(
                 )
             }
 
-            // Amber/tangerine tuning needle
             drawLine(
                 color = needleColor,
                 start = Offset(needleX, 0f),
@@ -92,18 +88,5 @@ fun TunerScrubber(
                 strokeWidth = 3.dp.toPx()
             )
         }
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun TunerScrubberPreview() {
-    WaveSyncTheme {
-        TunerScrubber(
-            progress = 0.42f,
-            spokenTimeDescription = "1 minute 45 seconds of 4 minutes",
-            onSeek = {},
-            modifier = Modifier.padding(16.dp)
-        )
     }
 }

@@ -85,7 +85,6 @@ fun CassetteDeck(
             }
             .padding(14.dp)
     ) {
-        // Cream cassette label
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -111,7 +110,6 @@ fun CassetteDeck(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Tape window with spinning supply & take-up reels
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,7 +120,6 @@ fun CassetteDeck(
                 val windowLeft = (size.width - windowWidth) / 2f
                 val windowTop = (size.height - windowHeight) / 2f
 
-                // Dark smoked window
                 drawRoundRect(
                     color = Color(0xFF14100D),
                     topLeft = Offset(windowLeft, windowTop),
@@ -159,19 +156,16 @@ private fun DrawScope.drawReel(
     angle: Float,
     spokeColor: Color
 ) {
-    // Magnetic tape pack
     drawCircle(
         color = Color(0xFF3B281E),
         radius = tapeRadius,
         center = center
     )
-    // Hub
     drawCircle(
         color = Color(0xFF1E1713),
         radius = hubRadius,
         center = center
     )
-    // 3 spokes rotating via graphics transform
     rotate(degrees = angle, pivot = center) {
         for (i in 0 until 3) {
             rotate(degrees = i * 120f, pivot = center) {
@@ -197,38 +191,6 @@ private fun CassetteDeckPlayingPreview() {
             isPlaying = true,
             isLoading = false,
             hasError = false,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckPausedPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            trackTitle = "Midnight FM Groove",
-            artistName = "Analog Collective",
-            progress = 0.72f,
-            isPlaying = false,
-            isLoading = false,
-            hasError = false,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckErrorPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            trackTitle = "Corrupted Stream",
-            artistName = "Network Timeout",
-            progress = 0f,
-            isPlaying = false,
-            isLoading = false,
-            hasError = true,
             modifier = Modifier.padding(16.dp)
         )
     }

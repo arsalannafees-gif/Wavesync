@@ -12,9 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Hard 2dp bottom shadow and 1dp chassis border with zero soft blur.
- */
 @Composable
 fun Modifier.retroChassisCard(
     cornerRadius: Dp = 6.dp,

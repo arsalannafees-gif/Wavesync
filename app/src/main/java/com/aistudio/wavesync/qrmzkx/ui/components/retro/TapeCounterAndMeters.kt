@@ -30,11 +30,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aistudio.wavesync.qrmzkx.ui.theme.LocalReduceMotion
-import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -118,7 +116,6 @@ private fun SingleChannelMeter(
         Canvas(modifier = Modifier.matchParentSize()) {
             val pivot = Offset(size.width / 2f, size.height * 0.92f)
             val radius = size.height * 0.72f
-            // -45 deg to +45 deg sweep
             val angleDeg = -45f + (level * 90f)
             val rad = (angleDeg - 90f) * (PI / 180.0)
             val tip = Offset(
@@ -185,18 +182,4 @@ fun formatTime(ms: Long): String {
     val min = totalSec / 60L
     val sec = totalSec % 60L
     return "%02d:%02d".format(min, sec)
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun TapeCounterAndVuPreview() {
-    WaveSyncTheme {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            TapeCounter(elapsedMs = 95_000L, durationMs = 240_000L)
-            VuMeter(leftLevel = 0.68f, rightLevel = 0.85f, isPlaying = true)
-        }
-    }
 }

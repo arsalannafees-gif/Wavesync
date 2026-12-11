@@ -5,10 +5,6 @@ import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 
-/**
- * Phase 0: Latency instrumentation for playback start events.
- * Logs tap -> source_resolved -> player_ready -> first_audio and computes median & p95.
- */
 object PlaybackMetricsLogger {
     private const val TAG = "WaveSyncMetrics"
 

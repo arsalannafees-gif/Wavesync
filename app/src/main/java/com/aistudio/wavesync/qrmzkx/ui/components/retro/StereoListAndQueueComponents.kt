@@ -33,12 +33,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.aistudio.wavesync.qrmzkx.data.Playlist
 import com.aistudio.wavesync.qrmzkx.data.Track
-import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
 
 @Composable
 fun StereoMiniPlayer(
@@ -130,7 +128,6 @@ fun MixtapeCard(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Cream J-Card handwritten-style label strip
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -178,7 +175,6 @@ fun TrackRow(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Amber lamp indicator on active row
         Box(
             modifier = Modifier
                 .size(10.dp)
@@ -282,23 +278,5 @@ fun QueueTray(
                 )
             }
         }
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun StereoMiniPlayerPreview() {
-    WaveSyncTheme {
-        StereoMiniPlayer(
-            track = Track(id = "1", title = "Velvet Tape Loop", artist = "Cassette Club"),
-            isPlaying = true,
-            isLoading = false,
-            isFavorite = true,
-            onToggleFavorite = {},
-            onPlayPause = {},
-            onNext = {},
-            onOpenDeck = {},
-            modifier = Modifier.padding(16.dp)
-        )
     }
 }

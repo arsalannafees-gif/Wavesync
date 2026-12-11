@@ -9,9 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Phase 4: Sleep timer with a 10-second "tape runs out" volume fade and speed wind-down.
- */
 class SleepTimerController(
     private val scope: CoroutineScope,
     private val player: Player,

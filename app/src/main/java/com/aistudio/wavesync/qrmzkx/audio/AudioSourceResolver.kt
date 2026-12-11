@@ -29,9 +29,6 @@ interface AudioSourceResolver {
     suspend fun resolve(track: Track): PlayableSource
 }
 
-/**
- * Option A primary resolver with legacy YouTube extraction fallback when audioUrl is absent.
- */
 class HybridAudioSourceResolver(
     private val legacyYouTubeExtractor: suspend (videoId: String) -> Pair<Uri, Map<String, String>>,
 ) : AudioSourceResolver {
