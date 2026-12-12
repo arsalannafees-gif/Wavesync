@@ -128,7 +128,6 @@ fun AnalogVuMeter(
             val pivot = Offset(size.width * 0.5f, size.height * 1.18f)
             val radius = size.height * 0.96f
 
-            // Scale ticks (-20dB to +3dB)
             val tickCount = 14
             for (i in 0..tickCount) {
                 val frac = i / tickCount.toFloat()
@@ -154,7 +153,6 @@ fun AnalogVuMeter(
                 )
             }
 
-            // Red overload arc
             drawArc(
                 color = VuNeedleRed,
                 startAngle = -72f,
@@ -165,7 +163,6 @@ fun AnalogVuMeter(
                 style = Stroke(width = 3.5f)
             )
 
-            // Needle shadow & needle
             val needleAngleDeg = -132f + dampedLevel * 84f
             val needleRad = (needleAngleDeg * PI / 180.0).toFloat()
             val tip = Offset(

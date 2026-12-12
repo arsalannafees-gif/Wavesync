@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wavesync.app.model.Track
 import com.wavesync.app.ui.components.*
 import com.wavesync.app.ui.theme.*
+import java.util.Locale
 
 @Composable
 fun HiFiDeckScreen(
@@ -56,27 +57,23 @@ fun HiFiDeckScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Engraved Brushed Aluminum Header Plate
             FaceplateHeader(
                 userLabel = state.userLabel,
                 dolbyNrEnabled = state.dolbyNrEnabled,
                 onToggleDolby = viewModel::toggleDolbyNr
             )
 
-            // Twin Analog VU Meters
             StereoVuMeterBank(
                 leftLevel = state.vuLeft,
                 rightLevel = state.vuRight
             )
 
-            // Motorized Cassette Deck Window
             CassetteDeckView(
                 track = state.currentTrack,
                 isPlaying = state.isPlaying,
                 progress = progress
             )
 
-            // VFD Tape Counter + Cache Latency Telemetry
             VfdDisplayPanel(
                 positionMs = state.positionMs,
                 durationMs = state.durationMs,
@@ -85,7 +82,6 @@ fun HiFiDeckScreen(
                 onSeek = viewModel::seekToFraction
             )
 
-            // Tactile Mechanical Transport Keys
             MechanicalTransportBar(
                 isPlaying = state.isPlaying,
                 isShuffle = state.isShuffle,
@@ -97,7 +93,6 @@ fun HiFiDeckScreen(
                 onNext = viewModel::nextTrack
             )
 
-            // Firestore / Local Tape Library Rack
             Text(
                 text = "PROGRAM TAPE RACK (${state.tracks.size} REELS)",
                 style = MaterialTheme.typography.labelSmall,
@@ -159,7 +154,6 @@ private fun FaceplateHeader(
             }
         }
 
-        // Physical Toggle Switch for Dolby NR
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp))
@@ -206,7 +200,7 @@ private fun TapeRackRow(
             modifier = Modifier.weight(1f)
         ) {
             Text(
-                text = String.format("%02d", index),
+                text = String.format(Locale.US, "%02d", index),
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,

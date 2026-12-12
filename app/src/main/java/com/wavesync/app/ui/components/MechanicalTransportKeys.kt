@@ -159,7 +159,6 @@ fun TransportKey(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Status Indicator LED
         Box(
             modifier = Modifier
                 .size(5.dp)

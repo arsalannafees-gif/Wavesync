@@ -45,7 +45,6 @@ fun VfdDisplayPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // VFD Tape Counter
             Column {
                 Text(
                     text = "TAPE COUNTER",
@@ -63,7 +62,6 @@ fun VfdDisplayPanel(
                 )
             }
 
-            // Audio Architecture & Cache Telemetry Badges
             Column(horizontalAlignment = Alignment.End) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     VfdBadge(

@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +62,6 @@ fun CassetteDeckView(
                 contentDescription = "Cassette tape deck playing ${track.title} by ${track.artist}"
             }
     ) {
-        // Cassette Shell
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -77,7 +75,6 @@ fun CassetteDeckView(
                 .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Paper Tape Label
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,7 +121,6 @@ fun CassetteDeckView(
                 )
             }
 
-            // Transparent Tape Window + Dual Hub Reels
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -137,17 +133,14 @@ fun CassetteDeckView(
                     val leftCenter = Offset(size.width * 0.28f, size.height * 0.5f)
                     val rightCenter = Offset(size.width * 0.72f, size.height * 0.5f)
 
-                    // Tape pack radii shift dynamically with track progress
                     val p = progress.coerceIn(0f, 1f)
                     val leftTapeR = size.height * (0.43f - p * 0.14f)
                     val rightTapeR = size.height * (0.29f + p * 0.14f)
                     val hubR = size.height * 0.23f
 
-                    // Magnetic oxide tape packs
                     drawCircle(color = Color(0xFF3B2416), radius = leftTapeR, center = leftCenter)
                     drawCircle(color = Color(0xFF3B2416), radius = rightTapeR, center = rightCenter)
 
-                    // Center tape window bridge
                     drawRoundRect(
                         color = Color(0xFF171513),
                         topLeft = Offset(size.width * 0.41f, size.height * 0.26f),
@@ -155,7 +148,6 @@ fun CassetteDeckView(
                         cornerRadius = CornerRadius(6f, 6f)
                     )
 
-                    // Draw 6-tooth white sprocket hubs
                     listOf(leftCenter to activeAngle, rightCenter to activeAngle * 1.12f).forEach { (center, angle) ->
                         rotate(degrees = angle, pivot = center) {
                             drawCircle(color = SilkscreenWhite, radius = hubR, center = center)
@@ -182,7 +174,6 @@ fun CassetteDeckView(
                 }
             }
 
-            // Bottom Trapezoid Head Shield
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
