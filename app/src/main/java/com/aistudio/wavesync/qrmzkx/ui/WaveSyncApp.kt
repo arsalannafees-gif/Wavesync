@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,10 +19,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -30,20 +34,19 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aistudio.wavesync.qrmzkx.data.Playlist
 import com.aistudio.wavesync.qrmzkx.data.Track
-import com.aistudio.wavesync.qrmzkx.data.YouTubeSearchResult
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.CassetteDeck
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.MixtapeCard
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.PianoKeyTransport
@@ -53,15 +56,15 @@ import com.aistudio.wavesync.qrmzkx.ui.components.retro.TapeCounter
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.TrackRow
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.TunerScrubber
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.VuMeter
-import com.aistudio.wavesync.qrmzkx.ui.screens.YouTubeSearchSection
+import com.aistudio.wavesync.qrmzkx.ui.components.retro.formatTime
+import com.aistudio.wavesync.qrmzkx.ui.screens.LibrarySearchSection
 import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WaveSyncApp(
     playlists: List<Playlist>,
-    recentTracks: List<Track>,
+    allTracks: List<Track>,
     currentTrack: Track?,
     queue: List<Track>,
     isPlaying: Boolean,
@@ -76,12 +79,14 @@ fun WaveSyncApp(
     onSeekTo: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
-    onSearchYouTube: suspend (String) -> List<YouTubeSearchResult>,
-    onAddTrackToPlaylist: (playlistId: String, track: Track) -> Unit,
-    onCreatePlaylistAndAdd: (playlistTitle: String, track: Track) -> Unit,
     onMoveQueueItem: (fromIndex: Int, toIndex: Int) -> Unit,
     onRemoveQueueItem: (index: Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
+    isBuffering: Boolean = false,
+    playbackError: String? = null,
+    sleepTimerRemainingMs: Long? = null,
+    onStartSleepTimer: (Int) -> Unit = {},
+    onCancelSleepTimer: () -> Unit = {},
     leftVuLevel: Float = if (isPlaying) 0.72f else 0f,
     rightVuLevel: Float = if (isPlaying) 0.65f else 0f,
 ) {
@@ -89,12 +94,14 @@ fun WaveSyncApp(
         var selectedTab by remember { mutableIntStateOf(0) }
         var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
         var showDeckSheet by remember { mutableStateOf(false) }
+        var sortFilter by remember { mutableIntStateOf(0) } // 0 = Recent, 1 = Most Played
 
-        var searchQuery by remember { mutableStateOf("") }
-        var searchResults by remember { mutableStateOf<List<YouTubeSearchResult>>(emptyList()) }
-        var isSearching by remember { mutableStateOf(false) }
-        var searchError by remember { mutableStateOf<String?>(null) }
-        val scope = rememberCoroutineScope()
+        val displayedTracks = remember(allTracks, sortFilter) {
+            when (sortFilter) {
+                1 -> allTracks.sortedByDescending { it.playCount }
+                else -> allTracks.sortedByDescending { it.lastPlayedAt }
+            }
+        }
 
         val progress = if (durationMs > 0L) {
             (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -108,6 +115,7 @@ fun WaveSyncApp(
                         StereoMiniPlayer(
                             track = currentTrack,
                             isPlaying = isPlaying,
+                            isLoading = isBuffering,
                             progress = progress,
                             onOpenDeck = { showDeckSheet = true },
                             onPlayPauseClick = onPlayPause,
@@ -139,7 +147,7 @@ fun WaveSyncApp(
                         NavigationBarItem(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            icon = { Icon(Icons.Rounded.Search, contentDescription = "YouTube Search") },
+                            icon = { Icon(Icons.Rounded.Search, contentDescription = "Search mixtapes") },
                             label = { Text("SEARCH") },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -185,38 +193,24 @@ fun WaveSyncApp(
                         } else {
                             LibraryHomeSection(
                                 playlists = playlists,
-                                recentTracks = recentTracks,
+                                tracks = displayedTracks,
+                                sortFilter = sortFilter,
+                                onSortFilterChange = { sortFilter = it },
                                 currentTrackId = currentTrack?.id,
                                 onSelectPlaylist = { selectedPlaylist = it },
-                                onPlayTrack = { track -> onPlayTrack(track, recentTracks) },
+                                onPlayTrack = { track -> onPlayTrack(track, displayedTracks) },
                                 onMoreClick = { onToggleFavorite(it) }
                             )
                         }
                     }
 
                     1 -> {
-                        YouTubeSearchSection(
-                            query = searchQuery,
-                            results = searchResults,
+                        LibrarySearchSection(
                             playlists = playlists,
-                            isSearching = isSearching,
-                            errorMessage = searchError,
-                            onQueryChange = { searchQuery = it },
-                            onSubmitSearch = { q ->
-                                if (q.isNotBlank()) {
-                                    scope.launch {
-                                        isSearching = true
-                                        searchError = null
-                                        runCatching { onSearchYouTube(q) }
-                                            .onSuccess { searchResults = it }
-                                            .onFailure { searchError = it.message ?: "Search failed" }
-                                        isSearching = false
-                                    }
-                                }
-                            },
-                            onPlayTrack = { track -> onPlayTrack(track, listOf(track)) },
-                            onAddTrackToPlaylist = onAddTrackToPlaylist,
-                            onCreatePlaylistAndAdd = onCreatePlaylistAndAdd
+                            allTracks = allTracks,
+                            currentTrackId = currentTrack?.id,
+                            onPlayTrack = onPlayTrack,
+                            onMoreClick = onToggleFavorite
                         )
                     }
 
@@ -288,12 +282,14 @@ fun WaveSyncApp(
                         artist = currentTrack.artist,
                         artworkUrl = currentTrack.artworkUrl,
                         isPlaying = isPlaying,
-                        progress = progress
+                        progress = progress,
+                        isLoading = isBuffering,
+                        errorMessage = playbackError
                     )
 
                     VuMeter(
-                        leftLevel = leftVuLevel,
-                        rightLevel = rightVuLevel
+                        leftLevel = if (isPlaying) leftVuLevel else 0f,
+                        rightLevel = if (isPlaying) rightVuLevel else 0f
                     )
 
                     TunerScrubber(
@@ -313,6 +309,52 @@ fun WaveSyncApp(
                         onRepeatClick = onCycleRepeat
                     )
 
+                    // Sleep timer ("tape runs out" fade)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bedtime,
+                                contentDescription = "Sleep timer",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = if (sleepTimerRemainingMs != null) {
+                                    "TAPE OFF IN ${formatTime(sleepTimerRemainingMs)}"
+                                } else {
+                                    "SLEEP TIMER"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (sleepTimerRemainingMs != null) {
+                            TextButton(
+                                onClick = onCancelSleepTimer,
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Text("CANCEL", color = MaterialTheme.colorScheme.error)
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(15, 30, 60).forEach { mins ->
+                                    TextButton(
+                                        onClick = { onStartSleepTimer(mins) },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Text("${mins}M", color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
@@ -323,7 +365,9 @@ fun WaveSyncApp(
 @Composable
 private fun LibraryHomeSection(
     playlists: List<Playlist>,
-    recentTracks: List<Track>,
+    tracks: List<Track>,
+    sortFilter: Int,
+    onSortFilterChange: (Int) -> Unit,
     currentTrackId: String?,
     onSelectPlaylist: (Playlist) -> Unit,
     onPlayTrack: (Track) -> Unit,
@@ -374,14 +418,33 @@ private fun LibraryHomeSection(
         }
 
         item {
-            Text(
-                text = "RECENTLY PLAYED",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = sortFilter == 0,
+                    onClick = { onSortFilterChange(0) },
+                    label = { Text("RECENTLY PLAYED") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+                FilterChip(
+                    selected = sortFilter == 1,
+                    onClick = { onSortFilterChange(1) },
+                    label = { Text("MOST PLAYED") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
         }
 
-        itemsIndexed(recentTracks, key = { idx, t -> "${t.id}_$idx" }) { index, track ->
+        itemsIndexed(tracks, key = { idx, t -> "${t.id}_$idx" }) { index, track ->
             TrackRow(
                 index = index,
                 track = track,
@@ -426,7 +489,10 @@ private fun PlaylistDetailSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                androidx.compose.material3.TextButton(onClick = onBack) {
+                TextButton(
+                    onClick = onBack,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
                     Text("ALL TAPES", color = MaterialTheme.colorScheme.primary)
                 }
             }

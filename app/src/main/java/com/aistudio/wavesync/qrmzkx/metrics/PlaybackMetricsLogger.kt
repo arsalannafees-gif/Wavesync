@@ -19,12 +19,12 @@ object PlaybackMetricsLogger {
     private val activeTraces = ConcurrentHashMap<String, Trace>()
     private val resolveDurations = mutableListOf<Long>()
     private val readyDurations = mutableListOf<Long>()
-    private val totalColdStartDurations = mutableListOf<Long>()
+    private val firstAudioDurations = mutableListOf<Long>()
 
     fun onTap(trackId: String) {
         val now = SystemClock.elapsedRealtime()
         activeTraces[trackId] = Trace(trackId = trackId, tapMs = now)
-        Log.d(TAG, "[$trackId] tap @ $now")
+        Log.d(TAG, "[$trackId] tap=$now")
     }
 
     fun onSourceResolved(trackId: String) {
@@ -33,7 +33,7 @@ object PlaybackMetricsLogger {
             trace.sourceResolvedMs = now
             val delta = now - trace.tapMs
             synchronized(resolveDurations) { resolveDurations.add(delta) }
-            Log.d(TAG, "[$trackId] source_resolved (+${delta}ms)")
+            Log.d(TAG, "[$trackId] source_resolved=+${delta}ms")
         }
     }
 
@@ -43,7 +43,7 @@ object PlaybackMetricsLogger {
             trace.playerReadyMs = now
             val delta = now - trace.tapMs
             synchronized(readyDurations) { readyDurations.add(delta) }
-            Log.d(TAG, "[$trackId] player_ready (+${delta}ms)")
+            Log.d(TAG, "[$trackId] player_ready=+${delta}ms")
         }
     }
 
@@ -52,23 +52,18 @@ object PlaybackMetricsLogger {
         activeTraces.remove(trackId)?.let { trace ->
             trace.firstAudioMs = now
             val total = now - trace.tapMs
-            synchronized(totalColdStartDurations) { totalColdStartDurations.add(total) }
-            Log.i(
-                TAG,
-                "[$trackId] first_audio total=${total}ms | " +
-                    "resolve=${(trace.sourceResolvedMs ?: now) - trace.tapMs}ms | " +
-                    "summary=${reportSummary()}"
-            )
+            synchronized(firstAudioDurations) { firstAudioDurations.add(total) }
+            Log.i(TAG, "[$trackId] first_audio=+${total}ms | ${reportSummary()}")
         }
     }
 
     fun reportSummary(): String {
         val (medResolve, p95Resolve) = stats(resolveDurations)
         val (medReady, p95Ready) = stats(readyDurations)
-        val (medTotal, p95Total) = stats(totalColdStartDurations)
-        return "resolve(med=${medResolve}ms,p95=${p95Resolve}ms) " +
-            "ready(med=${medReady}ms,p95=${p95Ready}ms) " +
-            "firstAudio(med=${medTotal}ms,p95=${p95Total}ms)"
+        val (medAudio, p95Audio) = stats(firstAudioDurations)
+        return "source_resolved(med=${medResolve}ms, p95=${p95Resolve}ms) | " +
+            "player_ready(med=${medReady}ms, p95=${p95Ready}ms) | " +
+            "first_audio(med=${medAudio}ms, p95=${p95Audio}ms)"
     }
 
     private fun stats(values: List<Long>): Pair<Long, Long> {

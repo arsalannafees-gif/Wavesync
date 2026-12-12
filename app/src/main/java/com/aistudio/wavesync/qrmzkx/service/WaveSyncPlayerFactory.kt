@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.aistudio.wavesync.qrmzkx.audio.PlayableSource
+import com.aistudio.wavesync.qrmzkx.data.Track
 import com.aistudio.wavesync.qrmzkx.metrics.PlaybackMetricsLogger
 
 @OptIn(UnstableApi::class)
@@ -68,5 +71,13 @@ object WaveSyncPlayerFactory {
                     }
                 })
             }
+    }
+
+    fun buildMediaItem(track: Track, source: PlayableSource): MediaItem {
+        return MediaItem.Builder()
+            .setMediaId(track.id)
+            .setUri(source.uri)
+            .setCustomCacheKey(source.cacheKey)
+            .build()
     }
 }

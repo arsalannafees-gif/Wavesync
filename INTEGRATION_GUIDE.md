@@ -1,26 +1,35 @@
-# WaveSync v2 (Hi-Fi '79) Full Implementation & Wiring Guide
+# WaveSync v2 (Hi-Fi '79) — Option A Complete Implementation Guide
 
-## Why "Nothing Changed" If You Only Copied the Folder
-In the previous ZIPs, the new retro theme, components, search screen, and player factory were placed in standalone files (`ui/theme/`, `ui/components/retro/`, `ui/screens/`), so your existing `MainActivity` and screens were still rendering v1 UI until wired in.
+## Overview
+This package implements **Phases 0–4** of the WaveSync v2 specification using **Option A** (own/licensed `audioUrl` streams and local device audio files via `LicensedAudioSourceResolver`, with zero YouTube stream extraction) and the complete **Hi-Fi '79 Retro UI** (`WaveSyncTheme`, all 10 retro components with `@Preview` states, and `WaveSyncApp`).
 
-This **v4** package includes **`ui/WaveSyncApp.kt`**, a complete, drop-in top-level Compose host (`WaveSyncApp`) that:
-1. Wraps your app in `WaveSyncTheme` (Hi-Fi '79 colors, shapes, typography, zero external Google Fonts dependencies).
-2. Connects **Home (Mixtapes & Tracks)**, **Tuner Search (YouTube Search + Add to Playlist)**, **Full Cassette Deck Screen** (`CassetteDeck`, `TapeCounter`, `VuMeter`, `TunerScrubber`, `PianoKeyTransport`), **StereoMiniPlayer**, and **QueueTray**.
-3. Keeps your existing YouTube playback working via `HybridAudioSourceResolver` without removing YouTube support.
+## Package Structure
+- `metrics/PlaybackMetricsLogger.kt` — Phase 0 baseline & post-optimization latency tracking (`tap`, `source_resolved`, `player_ready`, `first_audio` with median & p95 reporting).
+- `audio/AudioSourceResolver.kt` — Phase 1 Option A `LicensedAudioSourceResolver` supporting HTTPS licensed streams (`DirectStream`) and local `content://` / `file://` audio (`LocalFile`).
+- `service/AudioCacheProvider.kt` — Phase 1 250 MB Media3 `SimpleCache` + `CacheDataSource.Factory` for instant offline/repeat playback of licensed tracks.
+- `service/WaveSyncPlayerFactory.kt` — Phase 1 single `ExoPlayer` builder with `bufferForPlaybackMs = 1000`, `PreloadConfiguration`, and audio session ID callback for `VuMeter`.
+- `service/SleepTimerController.kt` — Phase 4 "tape runs out" sleep timer (10-second smooth volume + playback speed wind-down fade).
+- `data/Models.kt` — Phase 4 `Track`, `Playlist`, and `PlaybackSnapshot` models with `playCount`, `lastPlayedAt`, `isFavorite`, and `audioUrl`.
+- `ui/theme/Color.kt`, `Type.kt`, `Theme.kt` — Phase 2 Hi-Fi '79 palette, self-contained typography (zero external font certificate dependencies), 6 dp / 12 dp shapes, and `LocalReduceMotion` accessibility detection.
+- `ui/components/retro/` — Phase 3 stateless retro components (`RetroModifiers.kt`, `CassetteDeck.kt`, `PianoKeyTransport.kt`, `TunerScrubber.kt`, `TapeCounterAndMeters.kt`, `StereoListAndQueueComponents.kt`) with `@Preview` coverage for playing, paused, loading, and error states.
+- `ui/screens/LibrarySearchScreen.kt` — Phase 4 search across all mixtapes and tracks.
+- `ui/WaveSyncApp.kt` — Complete drop-in Compose root host connecting Mixtapes, Search, Up Next Queue, Mini Player, Full Cassette Deck Sheet, Recently Played, Most Played, and Sleep Timer.
 
-## Quick 2-Step Wiring in `MainActivity.kt`
-Inside your `MainActivity.onCreate` `setContent { ... }`:
+## Wiring in `MainActivity.kt`
 ```kotlin
 WaveSyncApp(
     playlists = playlistsState,
-    recentTracks = recentTracksState,
+    allTracks = allTracksState,
     currentTrack = currentTrackState,
     queue = queueState,
     isPlaying = isPlayingState,
+    isBuffering = isBufferingState,
+    playbackError = playbackErrorState,
     positionMs = positionMsState,
     durationMs = durationMsState,
     shuffleEnabled = shuffleState,
     repeatMode = repeatModeState,
+    sleepTimerRemainingMs = sleepTimerRemainingMsState,
     onPlayTrack = { track, contextQueue -> viewModel.playTrack(track, contextQueue) },
     onPlayPause = { viewModel.togglePlayPause() },
     onNext = { viewModel.skipNext() },
@@ -28,20 +37,19 @@ WaveSyncApp(
     onSeekTo = { ms -> viewModel.seekTo(ms) },
     onToggleShuffle = { viewModel.toggleShuffle() },
     onCycleRepeat = { viewModel.cycleRepeat() },
-    onSearchYouTube = { query -> viewModel.searchYouTube(query) },
-    onAddTrackToPlaylist = { playlistId, track -> viewModel.addTrackToPlaylist(playlistId, track) },
-    onCreatePlaylistAndAdd = { title, track -> viewModel.createPlaylistAndAdd(title, track) },
     onMoveQueueItem = { from, to -> viewModel.moveQueueItem(from, to) },
     onRemoveQueueItem = { index -> viewModel.removeQueueItem(index) },
     onToggleFavorite = { track -> viewModel.toggleFavorite(track) },
+    onStartSleepTimer = { minutes -> viewModel.startSleepTimer(minutes) },
+    onCancelSleepTimer = { viewModel.cancelSleepTimer() },
 )
 ```
 
 ## Required `firestore.rules` Update
-If you persist `audioUrl`, `playCount`, `lastPlayedAt`, or `isFavorite` on track documents, include them in your `hasOnly([...])` list:
+If you persist `audioUrl`, `playCount`, `lastPlayedAt`, or `isFavorite` on Firestore track documents, include them in your `hasOnly([...])` allow-list:
 ```javascript
 request.resource.data.keys().hasOnly([
   'id', 'title', 'artist', 'artworkUrl', 'durationMs',
-  'audioUrl', 'youtubeVideoId', 'playCount', 'lastPlayedAt', 'isFavorite'
+  'audioUrl', 'playCount', 'lastPlayedAt', 'isFavorite'
 ])
 ```

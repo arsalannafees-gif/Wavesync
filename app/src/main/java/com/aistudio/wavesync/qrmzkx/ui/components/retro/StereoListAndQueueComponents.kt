@@ -55,6 +55,7 @@ fun StereoMiniPlayer(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onFavoriteClick: (() -> Unit)? = null,
+    isLoading: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -86,14 +87,23 @@ fun StereoMiniPlayer(
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = track.artworkUrl,
-                contentDescription = null,
+            Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-            )
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isLoading) {
+                    VinylLoader(size = 26.dp)
+                } else {
+                    AsyncImage(
+                        model = track.artworkUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -346,7 +356,8 @@ private fun ListAndMiniPlayerPreview() {
             id = "1",
             title = "Tokyo Night Highway",
             artist = "Analog Dreams",
-            durationMs = 204_000L
+            durationMs = 204_000L,
+            isFavorite = true
         )
         Column(
             modifier = Modifier.padding(16.dp),
@@ -371,7 +382,8 @@ private fun ListAndMiniPlayerPreview() {
                 progress = 0.45f,
                 onOpenDeck = {},
                 onPlayPauseClick = {},
-                onNextClick = {}
+                onNextClick = {},
+                onFavoriteClick = {}
             )
         }
     }

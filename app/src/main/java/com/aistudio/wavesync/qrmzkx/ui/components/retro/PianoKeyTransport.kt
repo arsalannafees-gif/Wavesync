@@ -131,7 +131,7 @@ private fun PianoKeyButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val depressionOffset by animateDpAsState(
-        targetValue = if (isPressed || isLatched) 3.dp else 0.dp,
+        targetValue = if (isPressed || isLatched) 2.dp else 0.dp,
         animationSpec = tween(durationMillis = 80),
         label = "key_travel"
     )
@@ -199,12 +199,30 @@ private fun PianoKeyButton(
 
 @Preview(showBackground = true, backgroundColor = 0xFF17120F)
 @Composable
-private fun PianoKeyTransportPreview() {
+private fun PianoKeyTransportPlayingPreview() {
     WaveSyncTheme {
         PianoKeyTransport(
             isPlaying = true,
             shuffleEnabled = true,
             repeatMode = 0,
+            onPreviousClick = {},
+            onPlayPauseClick = {},
+            onNextClick = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+            modifier = Modifier.padding(16.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun PianoKeyTransportPausedPreview() {
+    WaveSyncTheme {
+        PianoKeyTransport(
+            isPlaying = false,
+            shuffleEnabled = false,
+            repeatMode = 1,
             onPreviousClick = {},
             onPlayPauseClick = {},
             onNextClick = {},

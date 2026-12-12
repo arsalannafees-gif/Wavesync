@@ -97,7 +97,8 @@ fun VuMeter(
             .fillMaxWidth()
             .retroChassisCard(cornerRadius = 6.dp)
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { contentDescription = "Stereo VU output meter" },
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         VuChannelRow(label = "L", level = smoothLeft)
@@ -195,7 +196,7 @@ fun VinylLoader(
 
 @Preview(showBackground = true, backgroundColor = 0xFF17120F)
 @Composable
-private fun MetersAndCounterPreview() {
+private fun MetersAndCounterPlayingPreview() {
     WaveSyncTheme {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -210,5 +211,17 @@ private fun MetersAndCounterPreview() {
             }
             VuMeter(leftLevel = 0.78f, rightLevel = 0.64f)
         }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun MetersPausedPreview() {
+    WaveSyncTheme {
+        VuMeter(
+            leftLevel = 0f,
+            rightLevel = 0f,
+            modifier = Modifier.padding(16.dp)
+        )
     }
 }

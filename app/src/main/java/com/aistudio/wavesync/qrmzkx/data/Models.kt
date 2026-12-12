@@ -7,7 +7,6 @@ data class Track(
     val artworkUrl: String = "",
     val durationMs: Long = 0L,
     val audioUrl: String? = null,
-    val youtubeVideoId: String? = null,
     val playCount: Int = 0,
     val lastPlayedAt: Long = 0L,
     val isFavorite: Boolean = false,

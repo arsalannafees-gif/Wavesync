@@ -50,6 +50,8 @@ fun CassetteDeck(
     isPlaying: Boolean,
     progress: Float,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val clampedProgress = progress.coerceIn(0f, 1f)
@@ -65,7 +67,9 @@ fun CassetteDeck(
         label = "reel_angle"
     )
 
-    val activeAngle = if (isPlaying && !reduceMotion) animatedAngle else 0f
+    val activeAngle = if (isPlaying && !isLoading && errorMessage == null && !reduceMotion) {
+        animatedAngle
+    } else 0f
 
     Column(
         modifier = modifier
@@ -77,10 +81,11 @@ fun CassetteDeck(
             )
             .padding(14.dp)
             .semantics {
-                contentDescription = if (isPlaying) {
-                    "Cassette deck playing $title by $artist"
-                } else {
-                    "Cassette deck paused on $title by $artist"
+                contentDescription = when {
+                    errorMessage != null -> "Cassette error: $errorMessage"
+                    isLoading -> "Loading tape for $title"
+                    isPlaying -> "Cassette deck playing $title by $artist"
+                    else -> "Cassette deck paused on $title by $artist"
                 }
             },
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -89,7 +94,8 @@ fun CassetteDeck(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = if (errorMessage != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.tertiary,
                     shape = RoundedCornerShape(4.dp)
                 )
                 .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -97,14 +103,16 @@ fun CassetteDeck(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "SIDE A  •  C-90",
+                text = if (errorMessage != null) "TAPE FAULT" else "SIDE A  •  C-90",
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onTertiary
+                color = if (errorMessage != null) MaterialTheme.colorScheme.onError
+                else MaterialTheme.colorScheme.onTertiary
             )
             Text(
-                text = "CrO₂ HIGH BIAS",
+                text = if (isLoading) "CUEING..." else "CrO₂ HIGH BIAS",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onTertiary
+                color = if (errorMessage != null) MaterialTheme.colorScheme.onError
+                else MaterialTheme.colorScheme.onTertiary
             )
         }
 
@@ -120,7 +128,9 @@ fun CassetteDeck(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
-                if (!artworkUrl.isNullOrBlank()) {
+                if (isLoading) {
+                    VinylLoader(size = 34.dp)
+                } else if (!artworkUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = artworkUrl,
                         contentDescription = null,
@@ -145,9 +155,10 @@ fun CassetteDeck(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = artist.ifBlank { "WaveSync Hi-Fi Deck" },
+                    text = errorMessage ?: artist.ifBlank { "WaveSync Hi-Fi Deck" },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (errorMessage != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -235,6 +246,53 @@ private fun CassetteDeckPlayingPreview() {
             artworkUrl = null,
             isPlaying = true,
             progress = 0.38f,
+            modifier = Modifier.padding(16.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun CassetteDeckPausedPreview() {
+    WaveSyncTheme {
+        CassetteDeck(
+            title = "Midnight FM Analog Drive",
+            artist = "The Chrome Tapes",
+            artworkUrl = null,
+            isPlaying = false,
+            progress = 0.38f,
+            modifier = Modifier.padding(16.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun CassetteDeckLoadingPreview() {
+    WaveSyncTheme {
+        CassetteDeck(
+            title = "Cueing Track...",
+            artist = "WaveSync Hi-Fi",
+            artworkUrl = null,
+            isPlaying = false,
+            progress = 0f,
+            isLoading = true,
+            modifier = Modifier.padding(16.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun CassetteDeckErrorPreview() {
+    WaveSyncTheme {
+        CassetteDeck(
+            title = "Unreachable Stream",
+            artist = "Unknown Artist",
+            artworkUrl = null,
+            isPlaying = false,
+            progress = 0f,
+            errorMessage = "Audio stream unavailable",
             modifier = Modifier.padding(16.dp)
         )
     }
