@@ -1,0 +1,215 @@
+package com.wavesync.app.ui.components
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wavesync.app.model.Track
+import com.wavesync.app.ui.theme.*
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun CassetteDeckView(
+    track: Track,
+    isPlaying: Boolean,
+    progress: Float,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "cassette_reels")
+    val spinAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "reel_rotation"
+    )
+    val activeAngle = if (isPlaying) spinAngle else 18f
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(194.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(RecessWell)
+            .border(2.dp, AluminumBorder, RoundedCornerShape(12.dp))
+            .padding(10.dp)
+            .semantics {
+                contentDescription = "Cassette tape deck playing ${track.title} by ${track.artist}"
+            }
+    ) {
+        // Cassette Shell
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF282522), Color(0xFF1A1816))
+                    )
+                )
+                .border(1.dp, Color(0xFF47423C), RoundedCornerShape(8.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top Paper Tape Label
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(CreamDialFace)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = track.tapeSide,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        color = VuNeedleRed
+                    )
+                    Text(
+                        text = "C-90 HI-BIAS",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        color = EngravedDark.copy(alpha = 0.75f)
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color(track.accentHex))
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "${track.title} — ${track.artist}",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = EngravedDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Transparent Tape Window + Dual Hub Reels
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(82.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFF0B0A09))
+                    .border(1.dp, Color(0xFF3A3530), RoundedCornerShape(6.dp))
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val leftCenter = Offset(size.width * 0.28f, size.height * 0.5f)
+                    val rightCenter = Offset(size.width * 0.72f, size.height * 0.5f)
+
+                    // Tape pack radii shift dynamically with track progress
+                    val p = progress.coerceIn(0f, 1f)
+                    val leftTapeR = size.height * (0.43f - p * 0.14f)
+                    val rightTapeR = size.height * (0.29f + p * 0.14f)
+                    val hubR = size.height * 0.23f
+
+                    // Magnetic oxide tape packs
+                    drawCircle(color = Color(0xFF3B2416), radius = leftTapeR, center = leftCenter)
+                    drawCircle(color = Color(0xFF3B2416), radius = rightTapeR, center = rightCenter)
+
+                    // Center tape window bridge
+                    drawRoundRect(
+                        color = Color(0xFF171513),
+                        topLeft = Offset(size.width * 0.41f, size.height * 0.26f),
+                        size = Size(size.width * 0.18f, size.height * 0.48f),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+
+                    // Draw 6-tooth white sprocket hubs
+                    listOf(leftCenter to activeAngle, rightCenter to activeAngle * 1.12f).forEach { (center, angle) ->
+                        rotate(degrees = angle, pivot = center) {
+                            drawCircle(color = SilkscreenWhite, radius = hubR, center = center)
+                            drawCircle(color = Color(0xFF121110), radius = hubR * 0.62f, center = center)
+                            for (tooth in 0 until 6) {
+                                val rad = (tooth * 60.0 * PI / 180.0).toFloat()
+                                val tStart = Offset(
+                                    center.x + hubR * 0.55f * cos(rad),
+                                    center.y + hubR * 0.55f * sin(rad)
+                                )
+                                val tEnd = Offset(
+                                    center.x + hubR * 0.88f * cos(rad),
+                                    center.y + hubR * 0.88f * sin(rad)
+                                )
+                                drawLine(
+                                    color = SilkscreenWhite,
+                                    start = tStart,
+                                    end = tEnd,
+                                    strokeWidth = 4f
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Trapezoid Head Shield
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "● CAPSTAN",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    color = SilkscreenMuted
+                )
+                Text(
+                    text = if (isPlaying) "TAPE RUNNING" else "HEAD ENGAGED",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 8.sp,
+                    color = if (isPlaying) AmberPhosphor else SilkscreenMuted
+                )
+                Text(
+                    text = "PINCH ●",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    color = SilkscreenMuted
+                )
+            }
+        }
+    }
+}
