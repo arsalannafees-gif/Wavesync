@@ -1,299 +1,206 @@
 package com.aistudio.wavesync.qrmzkx.ui.components.retro
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.aistudio.wavesync.qrmzkx.ui.theme.LocalReduceMotion
-import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
+import com.aistudio.wavesync.qrmzkx.model.TrackItem
+import com.example.ui.theme.*
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun CassetteDeck(
-    title: String,
-    artist: String,
-    artworkUrl: String?,
+    track: TrackItem,
     isPlaying: Boolean,
     progress: Float,
-    modifier: Modifier = Modifier,
-    isLoading: Boolean = false,
-    errorMessage: String? = null,
+    modifier: Modifier = Modifier
 ) {
-    val reduceMotion = LocalReduceMotion.current
-    val clampedProgress = progress.coerceIn(0f, 1f)
-
     val infiniteTransition = rememberInfiniteTransition(label = "cassette_reels")
-    val animatedAngle by infiniteTransition.animateFloat(
+    val spinAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "reel_angle"
+        label = "reel_rotation"
     )
+    val activeAngle = if (isPlaying) spinAngle else 18f
 
-    val activeAngle = if (isPlaying && !isLoading && errorMessage == null && !reduceMotion) {
-        animatedAngle
-    } else 0f
-
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .retroChassisCard(cornerRadius = 12.dp)
-            .background(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(12.dp)
-            )
-            .padding(14.dp)
+            .height(194.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(RecessWell)
+            .border(2.dp, AluminumBorder, RoundedCornerShape(12.dp))
+            .padding(10.dp)
             .semantics {
-                contentDescription = when {
-                    errorMessage != null -> "Cassette error: $errorMessage"
-                    isLoading -> "Loading tape for $title"
-                    isPlaying -> "Cassette deck playing $title by $artist"
-                    else -> "Cassette deck paused on $title by $artist"
-                }
-            },
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentDescription = "Cassette tape deck playing ${track.title} by ${track.artist}"
+            }
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .clip(RoundedCornerShape(8.dp))
                 .background(
-                    color = if (errorMessage != null) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.tertiary,
-                    shape = RoundedCornerShape(4.dp)
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF282522), Color(0xFF1A1816))
+                    )
                 )
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .border(1.dp, Color(0xFF47423C), RoundedCornerShape(8.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = if (errorMessage != null) "TAPE FAULT" else "SIDE A  •  C-90",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (errorMessage != null) MaterialTheme.colorScheme.onError
-                else MaterialTheme.colorScheme.onTertiary
-            )
-            Text(
-                text = if (isLoading) "CUEING..." else "CrO₂ HIGH BIAS",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (errorMessage != null) MaterialTheme.colorScheme.onError
-                else MaterialTheme.colorScheme.onTertiary
-            )
-        }
+            // Cassette Label with Mini Cover Thumbnail
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(CreamDialFace)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (track.artworkUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = track.artworkUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .border(1.dp, EngravedDark.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = track.tapeSide,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            color = VuNeedleRed
+                        )
+                        Text(
+                            text = "C-90 HI-BIAS",
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            color = EngravedDark.copy(alpha = 0.75f)
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.5.dp)
+                            .background(Color(track.accentHex))
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${track.title} — ${track.artist}",
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = EngravedDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            // Transparent Tape Window + Dual Hub Reels
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .fillMaxWidth()
+                    .height(80.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
+                    .background(Color(0xFF0B0A09))
+                    .border(1.dp, Color(0xFF3A3530), RoundedCornerShape(6.dp))
             ) {
-                if (isLoading) {
-                    VinylLoader(size = 34.dp)
-                } else if (!artworkUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = artworkUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize()
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val leftCenter = Offset(size.width * 0.28f, size.height * 0.5f)
+                    val rightCenter = Offset(size.width * 0.72f, size.height * 0.5f)
+
+                    val p = progress.coerceIn(0f, 1f)
+                    val leftTapeR = size.height * (0.43f - p * 0.14f)
+                    val rightTapeR = size.height * (0.29f + p * 0.14f)
+                    val hubR = size.height * 0.23f
+
+                    drawCircle(color = Color(0xFF3B2416), radius = leftTapeR, center = leftCenter)
+                    drawCircle(color = Color(0xFF3B2416), radius = rightTapeR, center = rightCenter)
+
+                    drawRoundRect(
+                        color = Color(0xFF171513),
+                        topLeft = Offset(size.width * 0.41f, size.height * 0.26f),
+                        size = Size(size.width * 0.18f, size.height * 0.48f),
+                        cornerRadius = CornerRadius(6f, 6f)
                     )
-                } else {
-                    Text(
-                        text = "79",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+
+                    listOf(leftCenter to activeAngle, rightCenter to activeAngle * 1.12f).forEach { (center, angle) ->
+                        rotate(degrees = angle, pivot = center) {
+                            drawCircle(color = SilkscreenWhite, radius = hubR, center = center)
+                            drawCircle(color = Color(0xFF121110), radius = hubR * 0.62f, center = center)
+                            for (tooth in 0 until 6) {
+                                val rad = (tooth * 60.0 * PI / 180.0).toFloat()
+                                drawLine(
+                                    color = SilkscreenWhite,
+                                    start = Offset(center.x + hubR * 0.55f * cos(rad), center.y + hubR * 0.55f * sin(rad)),
+                                    end = Offset(center.x + hubR * 0.88f * cos(rad), center.y + hubR * 0.88f * sin(rad)),
+                                    strokeWidth = 4f
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("● CAPSTAN", fontFamily = FontFamily.Monospace, fontSize = 8.sp, color = SilkscreenMuted)
                 Text(
-                    text = title.ifBlank { "No Tape Inserted" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = if (isPlaying) "TAPE RUNNING" else "HEAD ENGAGED",
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 8.sp,
+                    color = if (isPlaying) AmberPhosphor else SilkscreenMuted
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = errorMessage ?: artist.ifBlank { "WaveSync Hi-Fi Deck" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (errorMessage != null) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text("PINCH ●", fontFamily = FontFamily.Monospace, fontSize = 8.sp, color = SilkscreenMuted)
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(86.dp)
-                .retroChassisCard(cornerRadius = 6.dp)
-                .background(
-                    color = Color(0xFF100C0A),
-                    shape = RoundedCornerShape(6.dp)
-                )
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val primaryColor = MaterialTheme.colorScheme.primary
-            val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
-            val tapePackColor = Color(0xFF3E2417)
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val leftCenter = Offset(size.width * 0.24f, size.height * 0.5f)
-                val rightCenter = Offset(size.width * 0.76f, size.height * 0.5f)
-
-                val minRadius = size.minDimension * 0.22f
-                val maxRadius = size.minDimension * 0.44f
-                val leftTapeRadius = maxRadius - (maxRadius - minRadius) * clampedProgress
-                val rightTapeRadius = minRadius + (maxRadius - minRadius) * clampedProgress
-
-                drawCircle(color = tapePackColor, radius = leftTapeRadius, center = leftCenter)
-                drawCircle(color = tapePackColor, radius = rightTapeRadius, center = rightCenter)
-
-                drawSpoolHub(leftCenter, minRadius * 0.85f, activeAngle, primaryColor, rimColor)
-                drawSpoolHub(rightCenter, minRadius * 0.85f, activeAngle, primaryColor, rimColor)
-            }
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpoolHub(
-    center: Offset,
-    hubRadius: Float,
-    angleDegrees: Float,
-    spokeColor: Color,
-    rimColor: Color,
-) {
-    drawCircle(color = Color(0xFF1B1512), radius = hubRadius, center = center)
-    drawCircle(
-        color = rimColor,
-        radius = hubRadius,
-        center = center,
-        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
-    )
-    rotate(degrees = angleDegrees, pivot = center) {
-        for (i in 0 until 6) {
-            val rad = Math.toRadians((i * 60).toDouble())
-            val start = Offset(
-                x = center.x + (hubRadius * 0.35f * cos(rad)).toFloat(),
-                y = center.y + (hubRadius * 0.35f * sin(rad)).toFloat()
-            )
-            val end = Offset(
-                x = center.x + (hubRadius * 0.88f * cos(rad)).toFloat(),
-                y = center.y + (hubRadius * 0.88f * sin(rad)).toFloat()
-            )
-            drawLine(
-                color = spokeColor,
-                start = start,
-                end = end,
-                strokeWidth = 2.5.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckPlayingPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            title = "Midnight FM Analog Drive",
-            artist = "The Chrome Tapes",
-            artworkUrl = null,
-            isPlaying = true,
-            progress = 0.38f,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckPausedPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            title = "Midnight FM Analog Drive",
-            artist = "The Chrome Tapes",
-            artworkUrl = null,
-            isPlaying = false,
-            progress = 0.38f,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckLoadingPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            title = "Cueing Track...",
-            artist = "WaveSync Hi-Fi",
-            artworkUrl = null,
-            isPlaying = false,
-            progress = 0f,
-            isLoading = true,
-            modifier = Modifier.padding(16.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF17120F)
-@Composable
-private fun CassetteDeckErrorPreview() {
-    WaveSyncTheme {
-        CassetteDeck(
-            title = "Unreachable Stream",
-            artist = "Unknown Artist",
-            artworkUrl = null,
-            isPlaying = false,
-            progress = 0f,
-            errorMessage = "Audio stream unavailable",
-            modifier = Modifier.padding(16.dp)
-        )
     }
 }

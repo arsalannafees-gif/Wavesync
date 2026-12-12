@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "WaveSync"
+rootProject.name = "Wavesync"
 include(":app")

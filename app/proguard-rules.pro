@@ -1,1 +1,2 @@
--keep class com.wavesync.app.model.** { *; }
+-keep class com.aistudio.wavesync.qrmzkx.** { *; }
+-keep class com.example.** { *; }
