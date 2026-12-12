@@ -12,7 +12,8 @@ import java.io.File
 
 @OptIn(UnstableApi::class)
 object AudioCacheProvider {
-    private const val MAX_CACHE_BYTES = 250L * 1024L * 1024L // 250 MB
+    private const val MAX_CACHE_BYTES = 250L * 1024L * 1024L
+
     @Volatile
     private var simpleCache: SimpleCache? = null
 

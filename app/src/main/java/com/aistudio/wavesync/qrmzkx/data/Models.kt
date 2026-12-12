@@ -10,6 +10,7 @@ data class Track(
     val youtubeVideoId: String? = null,
     val playCount: Int = 0,
     val lastPlayedAt: Long = 0L,
+    val isFavorite: Boolean = false,
 )
 
 data class Playlist(

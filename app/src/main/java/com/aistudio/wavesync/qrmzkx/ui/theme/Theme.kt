@@ -4,12 +4,36 @@ import android.provider.Settings
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+
+val HiFi79ColorScheme = darkColorScheme(
+    primary = AmberLamp,
+    onPrimary = OnAmberLamp,
+    primaryContainer = Color(0xFF4B3210),
+    onPrimaryContainer = CreamLabel,
+    secondary = StereoTeal,
+    onSecondary = Color(0xFF0A2420),
+    tertiary = TangerineBadge,
+    onTertiary = Color(0xFF2B110A),
+    background = WalnutCanvas,
+    onBackground = CreamLabel,
+    surface = WalnutSurface,
+    onSurface = CreamLabel,
+    surfaceVariant = WalnutSurfaceHigh,
+    onSurfaceVariant = TanSecondary,
+    surfaceContainerHigh = WalnutSurfaceHigh,
+    outline = ChassisOutline,
+    outlineVariant = Color(0xFF362C25),
+    error = VuPeakRed,
+    onError = Color(0xFF2A0B0B),
+)
 
 val HiFi79Shapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),

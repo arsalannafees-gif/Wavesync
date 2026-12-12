@@ -21,10 +21,10 @@ object WaveSyncPlayerFactory {
     ): ExoPlayer {
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 50_000,
-                /* bufferForPlaybackMs = */ 1_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 2_000
+                15_000,
+                50_000,
+                1_000,
+                2_000
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
@@ -45,9 +45,7 @@ object WaveSyncPlayerFactory {
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply {
-                preloadConfiguration = ExoPlayer.PreloadConfiguration(
-                    /* targetPreloadDurationUs = */ 5_000_000L
-                )
+                preloadConfiguration = ExoPlayer.PreloadConfiguration(5_000_000L)
                 addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         val trackId = currentTrackIdProvider() ?: return

@@ -6,15 +6,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/**
- * Compiles out-of-the-box with zero extra Gradle dependencies or font_certs.xml.
- * To swap in custom Righteous, Space Grotesk, and VT323 fonts:
- * 1. Drop righteous_regular.ttf, space_grotesk.ttf, and vt323_regular.ttf into res/font/
- * 2. Replace FontFamily.SansSerif / FontFamily.Monospace with FontFamily(Font(R.font.<name>))
- */
-val RighteousFamily: FontFamily = FontFamily.SansSerif
-val SpaceGroteskFamily: FontFamily = FontFamily.SansSerif
-val Vt323Family: FontFamily = FontFamily.Monospace
+val RighteousFamily = FontFamily.SansSerif
+val SpaceGroteskFamily = FontFamily.SansSerif
+val Vt323Family = FontFamily.Monospace
 
 val HiFi79Typography = Typography(
     displaySmall = TextStyle(

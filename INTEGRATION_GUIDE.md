@@ -1,19 +1,47 @@
-# WaveSync v2 (Hi-Fi '79) Drop-In Implementation Guide
+# WaveSync v2 (Hi-Fi '79) Full Implementation & Wiring Guide
 
-## Included Files (Phases 0–4)
-1. **Phase 0 (`metrics/PlaybackMetricsLogger.kt`)**: Logs `tap`, `source_resolved`, `player_ready`, and `first_audio` with median & p95 statistics.
-2. **Phase 1 (`audio/AudioSourceResolver.kt`, `service/AudioCacheProvider.kt`, `service/WaveSyncPlayerFactory.kt`)**:
-   - `HybridAudioSourceResolver` prioritizes direct `audioUrl` streams (Option A) with zero extraction overhead and falls back to your existing YouTube stream extractor when `audioUrl` is null.
-   - `WaveSyncPlayerFactory` configures `DefaultLoadControl` (`bufferForPlaybackMs = 1000`), `ExoPlayer.PreloadConfiguration`, and `SimpleCache` (`250 MB` LRU disk cache) for direct streams.
-3. **Phase 2 (`ui/theme/Color.kt`, `Type.kt`, `Theme.kt`)**: Complete Hi-Fi '79 color scheme, Google Fonts (`Righteous`, `Space Grotesk`, `VT323`), 6 dp / 12 dp shapes, and `LocalReduceMotion` accessibility check.
-4. **Phase 3 (`ui/components/retro/`)**: Stateless components (`CassetteDeck`, `PianoKeyTransport`, `TunerScrubber`, `TapeCounter`, `VuMeter`, `VinylLoader`, `StereoMiniPlayer`, `MixtapeCard`, `TrackRow`, `QueueTray`) with TalkBack semantics and `@Preview` states.
-5. **Phase 4 (`service/SleepTimerController.kt`, `data/Models.kt`)**: Sleep timer with 10-second volume & speed tape-wind-down fade, plus `playCount` and `lastPlayedAt` fields for Recently Played / Most Played sorting.
+## Why "Nothing Changed" If You Only Copied the Folder
+In the previous ZIPs, the new retro theme, components, search screen, and player factory were placed in standalone files (`ui/theme/`, `ui/components/retro/`, `ui/screens/`), so your existing `MainActivity` and screens were still rendering v1 UI until wired in.
+
+This **v4** package includes **`ui/WaveSyncApp.kt`**, a complete, drop-in top-level Compose host (`WaveSyncApp`) that:
+1. Wraps your app in `WaveSyncTheme` (Hi-Fi '79 colors, shapes, typography, zero external Google Fonts dependencies).
+2. Connects **Home (Mixtapes & Tracks)**, **Tuner Search (YouTube Search + Add to Playlist)**, **Full Cassette Deck Screen** (`CassetteDeck`, `TapeCounter`, `VuMeter`, `TunerScrubber`, `PianoKeyTransport`), **StereoMiniPlayer**, and **QueueTray**.
+3. Keeps your existing YouTube playback working via `HybridAudioSourceResolver` without removing YouTube support.
+
+## Quick 2-Step Wiring in `MainActivity.kt`
+Inside your `MainActivity.onCreate` `setContent { ... }`:
+```kotlin
+WaveSyncApp(
+    playlists = playlistsState,
+    recentTracks = recentTracksState,
+    currentTrack = currentTrackState,
+    queue = queueState,
+    isPlaying = isPlayingState,
+    positionMs = positionMsState,
+    durationMs = durationMsState,
+    shuffleEnabled = shuffleState,
+    repeatMode = repeatModeState,
+    onPlayTrack = { track, contextQueue -> viewModel.playTrack(track, contextQueue) },
+    onPlayPause = { viewModel.togglePlayPause() },
+    onNext = { viewModel.skipNext() },
+    onPrevious = { viewModel.skipPrevious() },
+    onSeekTo = { ms -> viewModel.seekTo(ms) },
+    onToggleShuffle = { viewModel.toggleShuffle() },
+    onCycleRepeat = { viewModel.cycleRepeat() },
+    onSearchYouTube = { query -> viewModel.searchYouTube(query) },
+    onAddTrackToPlaylist = { playlistId, track -> viewModel.addTrackToPlaylist(playlistId, track) },
+    onCreatePlaylistAndAdd = { title, track -> viewModel.createPlaylistAndAdd(title, track) },
+    onMoveQueueItem = { from, to -> viewModel.moveQueueItem(from, to) },
+    onRemoveQueueItem = { index -> viewModel.removeQueueItem(index) },
+    onToggleFavorite = { track -> viewModel.toggleFavorite(track) },
+)
+```
 
 ## Required `firestore.rules` Update
-If you persist `audioUrl`, `playCount`, or `lastPlayedAt` on track documents, add them to your `hasOnly([...])` list in `firestore.rules`:
+If you persist `audioUrl`, `playCount`, `lastPlayedAt`, or `isFavorite` on track documents, include them in your `hasOnly([...])` list:
 ```javascript
 request.resource.data.keys().hasOnly([
   'id', 'title', 'artist', 'artworkUrl', 'durationMs',
-  'audioUrl', 'youtubeVideoId', 'playCount', 'lastPlayedAt'
+  'audioUrl', 'youtubeVideoId', 'playCount', 'lastPlayedAt', 'isFavorite'
 ])
 ```

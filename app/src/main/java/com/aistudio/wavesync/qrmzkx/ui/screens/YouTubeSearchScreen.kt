@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.aistudio.wavesync.qrmzkx.data.Playlist
@@ -56,6 +57,7 @@ import com.aistudio.wavesync.qrmzkx.data.YouTubeSearchResult
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.VinylLoader
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.formatTime
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.retroChassisCard
+import com.aistudio.wavesync.qrmzkx.ui.theme.WaveSyncTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -380,5 +382,42 @@ private fun AddToMixtapeSheetContent(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF17120F)
+@Composable
+private fun YouTubeSearchSectionPreview() {
+    WaveSyncTheme {
+        YouTubeSearchSection(
+            query = "synthwave night drive",
+            results = listOf(
+                YouTubeSearchResult(
+                    videoId = "abc123",
+                    title = "Midnight FM Analog Synth Mix",
+                    channelName = "RetroWave Studio",
+                    thumbnailUrl = "",
+                    durationMs = 245_000L
+                ),
+                YouTubeSearchResult(
+                    videoId = "def456",
+                    title = "Cassette Dreams 1979",
+                    channelName = "Tape Deck Collective",
+                    thumbnailUrl = "",
+                    durationMs = 198_000L
+                )
+            ),
+            playlists = listOf(
+                Playlist(id = "p1", title = "Late Night Drive"),
+                Playlist(id = "p2", title = "Gym Heavy Rotation")
+            ),
+            isSearching = false,
+            errorMessage = null,
+            onQueryChange = {},
+            onSubmitSearch = {},
+            onPlayTrack = {},
+            onAddTrackToPlaylist = { _, _ -> },
+            onCreatePlaylistAndAdd = { _, _ -> }
+        )
     }
 }
