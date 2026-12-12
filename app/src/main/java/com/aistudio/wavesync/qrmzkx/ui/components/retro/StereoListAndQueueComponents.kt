@@ -65,7 +65,7 @@ fun StereoMiniPlayer(
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onOpenDeck)
-            .semantics { contentDescription = "Mini player: ${track.title} by ${track.artist}" }
+            .semantics { contentDescription = "Mini player: ${track.title} by ${track.effectiveArtist}" }
     ) {
         Box(
             modifier = Modifier
@@ -98,7 +98,7 @@ fun StereoMiniPlayer(
                     VinylLoader(size = 26.dp)
                 } else {
                     AsyncImage(
-                        model = track.artworkUrl,
+                        model = track.effectiveArtworkUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -114,7 +114,7 @@ fun StereoMiniPlayer(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = track.artist,
+                    text = track.effectiveArtist,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -255,7 +255,7 @@ fun TrackRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = track.artist,
+                text = track.effectiveArtist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -263,7 +263,7 @@ fun TrackRow(
             )
         }
         Text(
-            text = formatTime(track.durationMs),
+            text = formatTime(track.effectiveDurationMs),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp)
@@ -316,7 +316,7 @@ fun QueueTray(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = track.artist,
+                        text = track.effectiveArtist,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

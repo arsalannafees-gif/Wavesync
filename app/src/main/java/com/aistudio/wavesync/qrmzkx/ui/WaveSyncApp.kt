@@ -94,7 +94,7 @@ fun WaveSyncApp(
         var selectedTab by remember { mutableIntStateOf(0) }
         var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
         var showDeckSheet by remember { mutableStateOf(false) }
-        var sortFilter by remember { mutableIntStateOf(0) } // 0 = Recent, 1 = Most Played
+        var sortFilter by remember { mutableIntStateOf(0) }
 
         val displayedTracks = remember(allTracks, sortFilter) {
             when (sortFilter) {
@@ -279,8 +279,8 @@ fun WaveSyncApp(
 
                     CassetteDeck(
                         title = currentTrack.title,
-                        artist = currentTrack.artist,
-                        artworkUrl = currentTrack.artworkUrl,
+                        artist = currentTrack.effectiveArtist,
+                        artworkUrl = currentTrack.effectiveArtworkUrl,
                         isPlaying = isPlaying,
                         progress = progress,
                         isLoading = isBuffering,
@@ -309,7 +309,6 @@ fun WaveSyncApp(
                         onRepeatClick = onCycleRepeat
                     )
 
-                    // Sleep timer ("tape runs out" fade)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

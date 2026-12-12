@@ -61,7 +61,7 @@ fun LibrarySearchSection(
         if (trimmed.isEmpty()) combinedCatalog
         else combinedCatalog.filter {
             it.title.contains(trimmed, ignoreCase = true) ||
-                it.artist.contains(trimmed, ignoreCase = true)
+                it.effectiveArtist.contains(trimmed, ignoreCase = true)
         }
     }
 
