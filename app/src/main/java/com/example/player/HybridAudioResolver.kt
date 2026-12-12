@@ -21,7 +21,7 @@ import java.io.File
 class HybridAudioResolver(context: Context) {
 
     companion object {
-        const val MAX_CACHE_BYTES: Long = 250L * 1024L * 1024L // 250MB Disk Cache
+        const val MAX_CACHE_BYTES: Long = 250L * 1024L * 1024L
     }
 
     private val cacheDir = File(context.cacheDir, "wavesync_audio_250mb")

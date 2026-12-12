@@ -52,7 +52,6 @@ fun WaveSyncMainScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Engraved Brushed Aluminum Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -85,7 +84,6 @@ fun WaveSyncMainScreen(
                 }
             }
 
-            // Hardware Input Selector Switches (DECK / SEARCH)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

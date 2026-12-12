@@ -53,7 +53,7 @@ fun VfdDisplayPanel(
                     color = AmberPhosphor.copy(alpha = 0.65f)
                 )
                 Text(
-                    text = "${formatTime(positionMs)} / ${formatTime(durationMs)}",
+                    text = "${formatVfdTime(positionMs)} / ${formatVfdTime(durationMs)}",
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -113,7 +113,7 @@ private fun VfdBadge(text: String, active: Boolean) {
     }
 }
 
-private fun formatTime(ms: Long): String {
+private fun formatVfdTime(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)
     return String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
 }

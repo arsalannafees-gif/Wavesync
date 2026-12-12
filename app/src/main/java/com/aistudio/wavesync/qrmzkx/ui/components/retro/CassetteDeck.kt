@@ -77,7 +77,6 @@ fun CassetteDeck(
                 .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Cassette Label with Mini Cover Thumbnail
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -138,7 +137,6 @@ fun CassetteDeck(
                 }
             }
 
-            // Transparent Tape Window + Dual Hub Reels
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
