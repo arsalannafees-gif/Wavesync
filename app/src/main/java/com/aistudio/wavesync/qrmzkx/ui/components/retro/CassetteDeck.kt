@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.aistudio.wavesync.qrmzkx.model.DefaultRetroTracks
 import com.aistudio.wavesync.qrmzkx.model.TrackItem
 import com.example.ui.theme.*
 import kotlin.math.PI
@@ -35,11 +36,20 @@ import kotlin.math.sin
 
 @Composable
 fun CassetteDeck(
-    track: TrackItem,
-    isPlaying: Boolean,
-    progress: Float,
+    track: TrackItem = DefaultRetroTracks.first(),
+    isPlaying: Boolean = false,
+    progress: Float = 0f,
+    title: String? = null,
+    artist: String? = null,
+    artworkUrl: String? = null,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val displayTitle = title ?: track.title
+    val displayArtist = artist ?: track.artist
+    val displayArt = artworkUrl ?: track.artworkUrl
+
     val infiniteTransition = rememberInfiniteTransition(label = "cassette_reels")
     val spinAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -61,7 +71,7 @@ fun CassetteDeck(
             .border(2.dp, AluminumBorder, RoundedCornerShape(12.dp))
             .padding(10.dp)
             .semantics {
-                contentDescription = "Cassette tape deck playing ${track.title} by ${track.artist}"
+                contentDescription = "Cassette tape deck playing $displayTitle by $displayArtist"
             }
     ) {
         Column(
@@ -85,9 +95,9 @@ fun CassetteDeck(
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (track.artworkUrl.isNotBlank()) {
+                if (displayArt.isNotBlank()) {
                     AsyncImage(
-                        model = track.artworkUrl,
+                        model = displayArt,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -103,14 +113,14 @@ fun CassetteDeck(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = track.tapeSide,
+                            text = errorMessage ?: track.tapeSide,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
                             color = VuNeedleRed
                         )
                         Text(
-                            text = "C-90 HI-BIAS",
+                            text = if (isLoading) "BUFFERING..." else "C-90 HI-BIAS",
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.sp,
@@ -126,7 +136,7 @@ fun CassetteDeck(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${track.title} — ${track.artist}",
+                        text = "$displayTitle — $displayArtist",
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,

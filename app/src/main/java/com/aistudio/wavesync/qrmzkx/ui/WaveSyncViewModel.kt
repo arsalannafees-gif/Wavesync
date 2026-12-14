@@ -12,6 +12,7 @@ import com.aistudio.wavesync.qrmzkx.model.DefaultRetroTracks
 import com.aistudio.wavesync.qrmzkx.model.PlaybackMetrics
 import com.aistudio.wavesync.qrmzkx.model.PlaylistItem
 import com.aistudio.wavesync.qrmzkx.model.TrackItem
+import com.example.auth.GoogleAuthHelper
 import com.example.data.WaveSyncRepository
 import com.example.player.PlaybackService
 import com.google.common.util.concurrent.MoreExecutors
@@ -31,6 +32,7 @@ enum class RetroTab { DECK, PLAYLISTS, SEARCH, SYNC }
 data class WaveSyncUiState(
     val activeTab: RetroTab = RetroTab.DECK,
     val userLabel: String = "GUEST TAPE DECK",
+    val authStatusMessage: String? = null,
     val tracks: List<TrackItem> = DefaultRetroTracks,
     val playlists: List<PlaylistItem> = emptyList(),
     val searchResults: List<TrackItem> = DefaultRetroTracks,
@@ -51,6 +53,7 @@ data class WaveSyncUiState(
 class WaveSyncViewModel(application: Application) : AndroidViewModel(application) {
     private val resolver = (application as WaveSyncApplication).audioResolver
     private val repository = WaveSyncRepository(application)
+    private val authHelper = GoogleAuthHelper(application)
 
     private val _uiState = MutableStateFlow(WaveSyncUiState(userLabel = repository.getCurrentUserDisplay()))
     val uiState: StateFlow<WaveSyncUiState> = _uiState.asStateFlow()
@@ -127,6 +130,14 @@ class WaveSyncViewModel(application: Application) : AndroidViewModel(application
         prepareCurrentTrack(autoPlay = true)
     }
 
+    fun loadPlaylist(playlist: PlaylistItem) {
+        val tracks = playlist.tracks.ifEmpty { DefaultRetroTracks }
+        _uiState.update {
+            it.copy(tracks = tracks, currentIndex = 0, activeTab = RetroTab.DECK)
+        }
+        prepareCurrentTrack(autoPlay = true)
+    }
+
     fun playExternalTrack(track: TrackItem) {
         val updated = listOf(track) + _uiState.value.tracks.filterNot { it.id == track.id }
         _uiState.update { it.copy(tracks = updated, currentIndex = 0, activeTab = RetroTab.DECK) }
@@ -164,6 +175,27 @@ class WaveSyncViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val results = repository.searchCatalog(query)
             _uiState.update { it.copy(searchResults = results) }
+        }
+    }
+
+    fun triggerGoogleSignIn() {
+        viewModelScope.launch {
+            val res = authHelper.signInWithGoogle()
+            res.onSuccess { name ->
+                _uiState.update { it.copy(userLabel = name, authStatusMessage = "Synced as $name") }
+            }.onFailure { err ->
+                _uiState.update { it.copy(authStatusMessage = err.localizedMessage ?: "Guest mode active") }
+            }
+        }
+    }
+
+    fun signOut() {
+        authHelper.signOut()
+        _uiState.update {
+            it.copy(
+                userLabel = repository.getCurrentUserDisplay(),
+                authStatusMessage = "Signed out to Guest Tape Deck"
+            )
         }
     }
 

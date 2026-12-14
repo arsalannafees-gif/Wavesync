@@ -11,6 +11,18 @@ import com.aistudio.wavesync.qrmzkx.WaveSyncApplication
 
 class PlaybackService : MediaSessionService() {
 
+    companion object {
+        const val ACTION_UPDATE_MEDIA_STATE = "com.example.player.ACTION_UPDATE_MEDIA_STATE"
+        const val ACTION_STOP_KEEP_ALIVE = "com.example.player.ACTION_STOP_KEEP_ALIVE"
+        const val EXTRA_TITLE = "EXTRA_TITLE"
+        const val EXTRA_ARTIST = "EXTRA_ARTIST"
+        const val EXTRA_PLAYLIST = "EXTRA_PLAYLIST"
+        const val EXTRA_ARTWORK_URL = "EXTRA_ARTWORK_URL"
+        const val EXTRA_IS_PLAYING = "EXTRA_IS_PLAYING"
+        const val EXTRA_POSITION_MS = "EXTRA_POSITION_MS"
+        const val EXTRA_DURATION_MS = "EXTRA_DURATION_MS"
+    }
+
     private var mediaSession: MediaSession? = null
 
     @OptIn(UnstableApi::class)

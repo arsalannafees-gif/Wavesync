@@ -5,9 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +30,7 @@ import com.aistudio.wavesync.qrmzkx.ui.RetroTab
 import com.aistudio.wavesync.qrmzkx.ui.WaveSyncViewModel
 import com.aistudio.wavesync.qrmzkx.ui.components.retro.*
 import com.example.ui.theme.*
+import java.util.Locale
 
 @Composable
 fun WaveSyncMainScreen(
@@ -90,9 +94,14 @@ fun WaveSyncMainScreen(
                     .background(RecessWell, RoundedCornerShape(6.dp))
                     .border(1.dp, AluminumBorder, RoundedCornerShape(6.dp))
                     .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                listOf(RetroTab.DECK to "TAPE DECK", RetroTab.SEARCH to "STREAM TUNER").forEach { (tab, label) ->
+                listOf(
+                    RetroTab.DECK to "DECK",
+                    RetroTab.PLAYLISTS to "REELS",
+                    RetroTab.SEARCH to "TUNER",
+                    RetroTab.SYNC to "SYNC"
+                ).forEach { (tab, label) ->
                     val selected = state.activeTab == tab
                     Box(
                         modifier = Modifier
@@ -119,51 +128,121 @@ fun WaveSyncMainScreen(
                 }
             }
 
-            if (state.activeTab == RetroTab.SEARCH) {
-                YouTubeSearchScreen(
-                    query = state.searchQuery,
-                    results = state.searchResults,
-                    onQueryChange = viewModel::updateSearch,
-                    onSelectTrack = viewModel::playExternalTrack,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                StereoVuMeterBank(leftLevel = state.vuLeft, rightLevel = state.vuRight)
-                CassetteDeck(track = state.currentTrack, isPlaying = state.isPlaying, progress = progress)
-                VfdDisplayPanel(
-                    positionMs = state.positionMs,
-                    durationMs = state.durationMs,
-                    metrics = state.metrics,
-                    dolbyNrEnabled = state.dolbyNrEnabled,
-                    onSeek = viewModel::seekToFraction
-                )
-                MechanicalTransportBar(
-                    isPlaying = state.isPlaying,
-                    onPrevious = viewModel::previousTrack,
-                    onRewind = { viewModel.seekRelative(-10_000L) },
-                    onPlayPause = viewModel::togglePlayPause,
-                    onStop = viewModel::stopPlayback,
-                    onFastForward = { viewModel.seekRelative(10_000L) },
-                    onNext = viewModel::nextTrack
-                )
-                Text("PROGRAM TAPE RACK (${state.tracks.size} REELS)", style = MaterialTheme.typography.labelSmall)
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(RecessWell)
-                        .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    itemsIndexed(state.tracks) { index, track ->
-                        StereoTapeQueueRow(
-                            index = index + 1,
-                            track = track,
-                            isSelected = index == state.currentIndex,
-                            onClick = { viewModel.selectTrack(index) }
+            when (state.activeTab) {
+                RetroTab.SEARCH -> {
+                    YouTubeSearchScreen(
+                        query = state.searchQuery,
+                        results = state.searchResults,
+                        onQueryChange = viewModel::updateSearch,
+                        onSelectTrack = viewModel::playExternalTrack,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                RetroTab.PLAYLISTS -> {
+                    Text("MASTER TAPE REELS", style = MaterialTheme.typography.labelSmall)
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(RecessWell)
+                            .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.playlists) { playlist ->
+                            MixtapeCard(
+                                playlist = playlist,
+                                onClick = { viewModel.loadPlaylist(playlist) }
+                            )
+                        }
+                    }
+                }
+
+                RetroTab.SYNC -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(RecessWell)
+                            .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "CLOUD & CACHE TELEMETRY",
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = AmberGlow
                         )
+                        Text("ACTIVE PROFILE: ${state.userLabel}", color = SilkscreenWhite, fontSize = 13.sp)
+                        Text(
+                            text = "DISK CACHE: ${String.format(Locale.US, "%.2f", state.metrics.cacheUsedMb)} / 250.00 MB",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = PowerLedGreen
+                        )
+                        state.authStatusMessage?.let {
+                            Text(text = it, color = AmberPhosphor, fontSize = 12.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = viewModel::triggerGoogleSignIn,
+                                colors = ButtonDefaults.buttonColors(containerColor = AmberPhosphor, contentColor = EngravedDark)
+                            ) {
+                                Text("GOOGLE SYNC", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = viewModel::signOut,
+                                colors = ButtonDefaults.buttonColors(containerColor = FaceplateBrushed, contentColor = SilkscreenWhite)
+                            ) {
+                                Text("SIGN OUT", fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                }
+
+                RetroTab.DECK -> {
+                    StereoVuMeterBank(leftLevel = state.vuLeft, rightLevel = state.vuRight)
+                    CassetteDeck(track = state.currentTrack, isPlaying = state.isPlaying, progress = progress)
+                    VfdDisplayPanel(
+                        positionMs = state.positionMs,
+                        durationMs = state.durationMs,
+                        metrics = state.metrics,
+                        dolbyNrEnabled = state.dolbyNrEnabled,
+                        onSeek = viewModel::seekToFraction
+                    )
+                    MechanicalTransportBar(
+                        isPlaying = state.isPlaying,
+                        onPrevious = viewModel::previousTrack,
+                        onRewind = { viewModel.seekRelative(-10_000L) },
+                        onPlayPause = viewModel::togglePlayPause,
+                        onStop = viewModel::stopPlayback,
+                        onFastForward = { viewModel.seekRelative(10_000L) },
+                        onNext = viewModel::nextTrack
+                    )
+                    Text("PROGRAM TAPE RACK (${state.tracks.size} REELS)", style = MaterialTheme.typography.labelSmall)
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(RecessWell)
+                            .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(state.tracks) { index, track ->
+                            StereoTapeQueueRow(
+                                index = index + 1,
+                                track = track,
+                                isSelected = index == state.currentIndex,
+                                onClick = { viewModel.selectTrack(index) }
+                            )
+                        }
                     }
                 }
             }

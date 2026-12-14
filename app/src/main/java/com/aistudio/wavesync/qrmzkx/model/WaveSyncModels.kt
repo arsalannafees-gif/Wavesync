@@ -7,16 +7,32 @@ data class TrackItem(
     val album: String = "",
     val artworkUrl: String = "",
     val streamUrl: String = "",
+    val audioUrl: String = "",
     val tapeSide: String = "SIDE A • TYPE II CrO2",
     val durationMs: Long = 0L,
+    val isFavorite: Boolean = false,
     val accentHex: Long = 0xFFFF9E2C
-)
+) {
+    val resolvedUrl: String get() = streamUrl.ifBlank { audioUrl }
+}
 
 data class PlaylistItem(
     val id: String = "",
     val name: String = "",
     val description: String = "",
     val tracks: List<TrackItem> = emptyList()
+)
+
+data class PlaylistPreviewMeta(
+    val thumbnails: List<String> = emptyList(),
+    val totalCount: Int = 0
+)
+
+data class UserProfile(
+    val uid: String = "",
+    val displayName: String = "",
+    val email: String = "",
+    val audioBackendUrl: String = ""
 )
 
 data class PlaybackMetrics(

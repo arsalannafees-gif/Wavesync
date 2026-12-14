@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.aistudio.wavesync.qrmzkx.model.PlaylistItem
 import com.aistudio.wavesync.qrmzkx.model.TrackItem
 import com.example.ui.theme.*
 import java.util.Locale
@@ -98,5 +99,112 @@ fun StereoTapeQueueRow(
                 color = PowerLedGreen
             )
         }
+    }
+}
+
+@Composable
+fun TrackRow(
+    track: TrackItem,
+    isSelected: Boolean = false,
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    StereoTapeQueueRow(
+        index = 1,
+        track = track,
+        isSelected = isSelected,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun MixtapeCard(
+    playlist: PlaylistItem,
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(FaceplateDark)
+            .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp)
+    ) {
+        Text(
+            text = playlist.name,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            color = AmberGlow
+        )
+        Text(
+            text = "${playlist.tracks.size} TRACKS • ${playlist.description}",
+            fontSize = 11.sp,
+            color = SilkscreenMuted
+        )
+    }
+}
+
+@Composable
+fun QueueTray(
+    tracks: List<TrackItem>,
+    currentIndex: Int,
+    onSelectTrack: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(RecessWell)
+            .border(1.dp, AluminumBorder, RoundedCornerShape(8.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        tracks.forEachIndexed { idx, track ->
+            StereoTapeQueueRow(
+                index = idx + 1,
+                track = track,
+                isSelected = idx == currentIndex,
+                onClick = { onSelectTrack(idx) }
+            )
+        }
+    }
+}
+
+@Composable
+fun StereoMiniPlayer(
+    track: TrackItem,
+    isPlaying: Boolean,
+    onTogglePlay: () -> Unit,
+    onExpand: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(FaceplateBrushed)
+            .border(1.dp, AmberPhosphor, RoundedCornerShape(8.dp))
+            .clickable(onClick = onExpand)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(track.title, color = SilkscreenWhite, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(track.artist, color = SilkscreenMuted, fontSize = 11.sp)
+        }
+        Text(
+            text = if (isPlaying) "PAUSE" else "PLAY",
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            color = PowerLedGreen,
+            modifier = Modifier.clickable(onClick = onTogglePlay)
+        )
     }
 }

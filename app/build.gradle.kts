@@ -56,7 +56,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Coil for AsyncImage
+    // Coil
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Media3 ExoPlayer + Legacy MediaSessionCompat Support

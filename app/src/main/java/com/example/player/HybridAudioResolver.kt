@@ -46,13 +46,14 @@ class HybridAudioResolver(context: Context) {
 
     fun resolveTrack(track: TrackItem): Pair<MediaItem, PlaybackMetrics> {
         val startMs = SystemClock.elapsedRealtime()
-        val cachedBytes = simpleCache.getCachedBytes(track.streamUrl, 0L, 1024L * 64L)
+        val url = track.resolvedUrl
+        val cachedBytes = simpleCache.getCachedBytes(url, 0L, 1024L * 64L)
         val isCacheHit = cachedBytes > 0L
 
         val mediaItem = MediaItem.Builder()
             .setMediaId(track.id)
-            .setUri(Uri.parse(track.streamUrl))
-            .setCustomCacheKey(track.streamUrl)
+            .setUri(Uri.parse(url))
+            .setCustomCacheKey(url)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(track.title)
