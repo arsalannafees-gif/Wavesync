@@ -22,98 +22,98 @@ import java.util.Locale
 
 @Composable
 fun VfdDisplayPanel(
-    positionMs: Long,
-    durationMs: Long,
-    metrics: PlaybackMetrics,
-    dolbyNrEnabled: Boolean,
-    onSeek: (Float) -> Unit,
-    modifier: Modifier = Modifier
+ positionMs: Long,
+ durationMs: Long,
+ metrics: PlaybackMetrics,
+ dolbyNrEnabled: Boolean,
+ onSeek: (Float) -> Unit,
+ modifier: Modifier = Modifier
 ) {
-    val safeDuration = durationMs.coerceAtLeast(1L)
-    val progress = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+ val safeDuration = durationMs.coerceAtLeast(1L)
+ val progress = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0A0C0B))
-            .border(1.5.dp, AluminumBorder, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "TAPE COUNTER",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
-                    color = AmberPhosphor.copy(alpha = 0.65f)
-                )
-                Text(
-                    text = "${formatVfdTime(positionMs)} / ${formatVfdTime(durationMs)}",
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    letterSpacing = 1.2.sp,
-                    color = AmberGlow
-                )
-            }
+ Column(
+ modifier = modifier
+ .fillMaxWidth()
+ .clip(RoundedCornerShape(8.dp))
+ .background(Color(0xFF0A0C0B))
+ .border(1.5.dp, AluminumBorder, RoundedCornerShape(8.dp))
+ .padding(horizontal = 12.dp, vertical = 8.dp)
+ ) {
+ Row(
+ modifier = Modifier.fillMaxWidth(),
+ horizontalArrangement = Arrangement.SpaceBetween,
+ verticalAlignment = Alignment.CenterVertically
+ ) {
+ Column {
+ Text(
+ text = "TAPE COUNTER",
+ fontFamily = FontFamily.Monospace,
+ fontSize = 8.sp,
+ color = AmberPhosphor.copy(alpha = 0.65f)
+ )
+ Text(
+ text = "${formatVfdTime(positionMs)} / ${formatVfdTime(durationMs)}",
+ fontFamily = FontFamily.Monospace,
+ fontWeight = FontWeight.Bold,
+ fontSize = 16.sp,
+ letterSpacing = 1.2.sp,
+ color = AmberGlow
+ )
+ }
 
-            Column(horizontalAlignment = Alignment.End) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    VfdBadge(if (dolbyNrEnabled) "DOLBY NR" else "DIRECT", dolbyNrEnabled)
-                    VfdBadge(if (metrics.cacheHit) "CACHE HIT" else metrics.sourceType, true)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "LAT ${metrics.resolveLatencyMs}ms • CACHE ${String.format(Locale.US, "%.1f", metrics.cacheUsedMb)}/250MB",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    color = PowerLedGreen.copy(alpha = 0.85f)
-                )
-            }
-        }
+ Column(horizontalAlignment = Alignment.End) {
+ Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+ VfdBadge(if (dolbyNrEnabled) "DOLBY NR" else "DIRECT", dolbyNrEnabled)
+ VfdBadge(if (metrics.cacheHit) "CACHE HIT" else metrics.sourceType, true)
+ }
+ Spacer(Modifier.height(4.dp))
+ Text(
+ text = "LAT ${metrics.resolveLatencyMs}ms • CACHE ${String.format(Locale.US, "%.1f", metrics.cacheUsedMb)}/250MB",
+ fontFamily = FontFamily.Monospace,
+ fontSize = 9.sp,
+ color = PowerLedGreen.copy(alpha = 0.85f)
+ )
+ }
+ }
 
-        Slider(
-            value = progress,
-            onValueChange = onSeek,
-            colors = SliderDefaults.colors(
-                thumbColor = AmberGlow,
-                activeTrackColor = AmberPhosphor,
-                inactiveTrackColor = Color(0xFF26231F)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(28.dp)
-        )
-    }
+ Slider(
+ value = progress,
+ onValueChange = onSeek,
+ colors = SliderDefaults.colors(
+ thumbColor = AmberGlow,
+ activeTrackColor = AmberPhosphor,
+ inactiveTrackColor = Color(0xFF26231F)
+ ),
+ modifier = Modifier
+ .fillMaxWidth()
+ .height(28.dp)
+ )
+ }
 }
 
 @Composable
 private fun VfdBadge(text: String, active: Boolean) {
-    Box(
-        modifier = Modifier
-            .border(
-                1.dp,
-                if (active) AmberPhosphor else SilkscreenMuted.copy(alpha = 0.4f),
-                RoundedCornerShape(3.dp)
-            )
-            .padding(horizontal = 5.dp, vertical = 1.dp)
-    ) {
-        Text(
-            text = text,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            fontSize = 8.sp,
-            color = if (active) AmberGlow else SilkscreenMuted
-        )
-    }
+ Box(
+ modifier = Modifier
+ .border(
+ 1.dp,
+ if (active) AmberPhosphor else SilkscreenMuted.copy(alpha = 0.4f),
+ RoundedCornerShape(3.dp)
+ )
+ .padding(horizontal = 5.dp, vertical = 1.dp)
+ ) {
+ Text(
+ text = text,
+ fontFamily = FontFamily.Monospace,
+ fontWeight = FontWeight.Bold,
+ fontSize = 8.sp,
+ color = if (active) AmberGlow else SilkscreenMuted
+ )
+ }
 }
 
 private fun formatVfdTime(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    return String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
+ val totalSec = (ms / 1000L).coerceAtLeast(0L)
+ return String.format(Locale.US, "%02d:%02d", totalSec / 60L, totalSec % 60L)
 }

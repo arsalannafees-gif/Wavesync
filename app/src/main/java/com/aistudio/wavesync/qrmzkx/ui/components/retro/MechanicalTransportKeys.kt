@@ -36,103 +36,103 @@ import com.example.ui.theme.*
 
 @Composable
 fun MechanicalTransportBar(
-    isPlaying: Boolean,
-    onPrevious: () -> Unit,
-    onRewind: () -> Unit,
-    onPlayPause: () -> Unit,
-    onStop: () -> Unit,
-    onFastForward: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier
+ isPlaying: Boolean,
+ onPrevious: () -> Unit,
+ onRewind: () -> Unit,
+ onPlayPause: () -> Unit,
+ onStop: () -> Unit,
+ onFastForward: () -> Unit,
+ onNext: () -> Unit,
+ modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(RecessWell, RoundedCornerShape(10.dp))
-            .border(1.dp, AluminumBorder, RoundedCornerShape(10.dp))
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TransportKey("PREV", Icons.Rounded.SkipPrevious, false, SilkscreenWhite, onPrevious, Modifier.weight(1f))
-        TransportKey("REW", Icons.Rounded.FastRewind, false, SilkscreenWhite, onRewind, Modifier.weight(1f))
-        TransportKey(
-            label = if (isPlaying) "PAUSE" else "PLAY",
-            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            isLatched = isPlaying,
-            accentColor = PowerLedGreen,
-            onClick = onPlayPause,
-            modifier = Modifier.weight(1.25f)
-        )
-        TransportKey("STOP", Icons.Rounded.Stop, !isPlaying, AmberPhosphor, onStop, Modifier.weight(1f))
-        TransportKey("FF", Icons.Rounded.FastForward, false, SilkscreenWhite, onFastForward, Modifier.weight(1f))
-        TransportKey("NEXT", Icons.Rounded.SkipNext, false, SilkscreenWhite, onNext, Modifier.weight(1f))
-    }
+ Row(
+ modifier = modifier
+ .fillMaxWidth()
+ .background(RecessWell, RoundedCornerShape(10.dp))
+ .border(1.dp, AluminumBorder, RoundedCornerShape(10.dp))
+ .padding(8.dp),
+ horizontalArrangement = Arrangement.spacedBy(6.dp),
+ verticalAlignment = Alignment.CenterVertically
+ ) {
+ TransportKey("PREV", Icons.Rounded.SkipPrevious, false, SilkscreenWhite, onPrevious, Modifier.weight(1f))
+ TransportKey("REW", Icons.Rounded.FastRewind, false, SilkscreenWhite, onRewind, Modifier.weight(1f))
+ TransportKey(
+ label = if (isPlaying) "PAUSE" else "PLAY",
+ icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+ isLatched = isPlaying,
+ accentColor = PowerLedGreen,
+ onClick = onPlayPause,
+ modifier = Modifier.weight(1.25f)
+ )
+ TransportKey("STOP", Icons.Rounded.Stop, !isPlaying, AmberPhosphor, onStop, Modifier.weight(1f))
+ TransportKey("FF", Icons.Rounded.FastForward, false, SilkscreenWhite, onFastForward, Modifier.weight(1f))
+ TransportKey("NEXT", Icons.Rounded.SkipNext, false, SilkscreenWhite, onNext, Modifier.weight(1f))
+ }
 }
 
 @Composable
 fun TransportKey(
-    label: String,
-    icon: ImageVector,
-    isLatched: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+ label: String,
+ icon: ImageVector,
+ isLatched: Boolean,
+ accentColor: Color,
+ onClick: () -> Unit,
+ modifier: Modifier = Modifier
 ) {
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val topBevel by animateDpAsState(targetValue = if (isPressed || isLatched) 5.dp else 1.dp, label = "key_travel")
+ val haptics = LocalHapticFeedback.current
+ val interactionSource = remember { MutableInteractionSource() }
+ val isPressed by interactionSource.collectIsPressedAsState()
+ val topBevel by animateDpAsState(targetValue = if (isPressed || isLatched) 5.dp else 1.dp, label = "key_travel")
 
-    Column(
-        modifier = modifier
-            .height(62.dp)
-            .padding(top = topBevel)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isLatched) listOf(Color(0xFF23201D), Color(0xFF332F2B))
-                    else listOf(Color(0xFF47423C), Color(0xFF282522))
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = if (isLatched) accentColor.copy(alpha = 0.7f) else AluminumHighlight,
-                shape = RoundedCornerShape(6.dp)
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onClick()
-                }
-            )
-            .semantics {
-                role = Role.Button
-                contentDescription = "Mechanical $label button"
-            }
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Box(
-            modifier = Modifier
-                .size(5.dp)
-                .background(if (isLatched) accentColor else Color(0xFF1A1816), CircleShape)
-        )
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (isLatched) accentColor else SilkscreenWhite,
-            modifier = Modifier.size(21.dp)
-        )
-        Text(
-            text = label,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            fontSize = 8.sp,
-            color = if (isLatched) accentColor else SilkscreenMuted
-        )
-    }
+ Column(
+ modifier = modifier
+ .height(62.dp)
+ .padding(top = topBevel)
+ .clip(RoundedCornerShape(6.dp))
+ .background(
+ Brush.verticalGradient(
+ colors = if (isLatched) listOf(Color(0xFF23201D), Color(0xFF332F2B))
+ else listOf(Color(0xFF47423C), Color(0xFF282522))
+ )
+ )
+ .border(
+ width = 1.dp,
+ color = if (isLatched) accentColor.copy(alpha = 0.7f) else AluminumHighlight,
+ shape = RoundedCornerShape(6.dp)
+ )
+ .clickable(
+ interactionSource = interactionSource,
+ indication = null,
+ onClick = {
+ haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+ onClick()
+ }
+ )
+ .semantics {
+ role = Role.Button
+ contentDescription = "Mechanical $label button"
+ }
+ .padding(vertical = 6.dp),
+ horizontalAlignment = Alignment.CenterHorizontally,
+ verticalArrangement = Arrangement.SpaceBetween
+ ) {
+ Box(
+ modifier = Modifier
+ .size(5.dp)
+ .background(if (isLatched) accentColor else Color(0xFF1A1816), CircleShape)
+ )
+ Icon(
+ imageVector = icon,
+ contentDescription = null,
+ tint = if (isLatched) accentColor else SilkscreenWhite,
+ modifier = Modifier.size(21.dp)
+ )
+ Text(
+ text = label,
+ fontFamily = FontFamily.Monospace,
+ fontWeight = FontWeight.Bold,
+ fontSize = 8.sp,
+ color = if (isLatched) accentColor else SilkscreenMuted
+ )
+ }
 }

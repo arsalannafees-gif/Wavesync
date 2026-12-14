@@ -12,35 +12,35 @@ import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.tasks.await
 
 class GoogleAuthHelper(private val context: Context) {
-    private val credentialManager = CredentialManager.create(context)
-    private val firebaseAuth: FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
+ private val credentialManager = CredentialManager.create(context)
+ private val firebaseAuth: FirebaseAuth? = runCatching { FirebaseAuth.getInstance() }.getOrNull()
 
-    suspend fun signInWithGoogle(): Result<String> = runCatching {
-        val webClientId = context.getString(R.string.default_web_client_id)
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(webClientId)
-            .build()
+ suspend fun signInWithGoogle(): Result<String> = runCatching {
+ val webClientId = context.getString(R.string.default_web_client_id)
+ val googleIdOption = GetGoogleIdOption.Builder()
+ .setFilterByAuthorizedAccounts(false)
+ .setServerClientId(webClientId)
+ .build()
 
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
-            .build()
+ val request = GetCredentialRequest.Builder()
+ .addCredentialOption(googleIdOption)
+ .build()
 
-        val result = credentialManager.getCredential(context = context, request = request)
-        val credential = result.credential
-        if (credential is CustomCredential &&
-            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-        ) {
-            val idTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-            val firebaseCred = GoogleAuthProvider.getCredential(idTokenCredential.idToken, null)
-            val authResult = firebaseAuth?.signInWithCredential(firebaseCred)?.await()
-            authResult?.user?.displayName ?: authResult?.user?.email ?: "SIGNED IN"
-        } else {
-            error(context.getString(R.string.google_sign_in_failed))
-        }
-    }
+ val result = credentialManager.getCredential(context = context, request = request)
+ val credential = result.credential
+ if (credential is CustomCredential &&
+ credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+ ) {
+ val idTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+ val firebaseCred = GoogleAuthProvider.getCredential(idTokenCredential.idToken, null)
+ val authResult = firebaseAuth?.signInWithCredential(firebaseCred)?.await()
+ authResult?.user?.displayName ?: authResult?.user?.email ?: "SIGNED IN"
+ } else {
+ error(context.getString(R.string.google_sign_in_failed))
+ }
+ }
 
-    fun signOut() {
-        firebaseAuth?.signOut()
-    }
+ fun signOut() {
+ firebaseAuth?.signOut()
+ }
 }

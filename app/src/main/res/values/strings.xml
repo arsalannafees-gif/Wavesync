@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WaveSync Hi-Fi 79</string>
-    <string name="default_web_client_id" translatable="false">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
-    <string name="google_sign_in_cancelled">Sign-in cancelled</string>
-    <string name="google_sign_in_failed">Google sign-in failed</string>
-    <string name="no_google_account">No Google account found on device</string>
-    <string name="firebase_auth_failed">Authentication failed</string>
-    <string name="guest_mode_label">GUEST TAPE DECK</string>
-    <string name="now_playing">NOW PLAYING</string>
-    <string name="play">Play</string>
-    <string name="pause">Pause</string>
-    <string name="next_track">Next</string>
-    <string name="previous_track">Previous</string>
-    <string name="playlists">Playlists</string>
-    <string name="youtube_search">Search</string>
-    <string name="sync_config">Sync Config</string>
+ <string name="app_name">WaveSync Hi-Fi 79</string>
+ <string name="default_web_client_id" translatable="false">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+ <string name="google_sign_in_cancelled">Sign-in cancelled</string>
+ <string name="google_sign_in_failed">Google sign-in failed</string>
+ <string name="no_google_account">No Google account found on device</string>
+ <string name="firebase_auth_failed">Authentication failed</string>
+ <string name="guest_mode_label">GUEST TAPE DECK</string>
+ <string name="now_playing">NOW PLAYING</string>
+ <string name="play">Play</string>
+ <string name="pause">Pause</string>
+ <string name="next_track">Next</string>
+ <string name="previous_track">Previous</string>
+ <string name="playlists">Playlists</string>
+ <string name="youtube_search">Search</string>
+ <string name="sync_config">Sync Config</string>
 </resources>
